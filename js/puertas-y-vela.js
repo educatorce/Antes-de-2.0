@@ -134,35 +134,52 @@ floor2.rotation.x = -Math.PI / 2; floor2.position.set(0, 0.01, -24); scene.add(f
 }
 
 // ---- Sala 2: fragmentos de la letra, escritos en las paredes: solo aparecen al acercar la vela ----
-const LYRICS_R2 = ['Vislumbre tu rostro', 'Me encontraste justo antes de...'];
+const LYRICS_R2 = [
+  'Vislumbre tu rostro',
+  'Me encontraste justo antes de...',
+  '¿Cuanto mas tendré que arder?',
+  'Y sin saber vuelvo a prever lo que vendrá'
+];
 const lyricFramesR2 = [];
 {
-  const POS = [[-7.84, 2.19, -24], [7.84, 2.19, -24]];
+  // Los dos cuadros nuevos miran hacia la sala, a ambos lados de la salida.
+  const POS = [
+    [-7.84, 2.19, -24, Math.PI / 2],
+    [7.84, 2.19, -24, -Math.PI / 2],
+    [-4.325, 2.19, -31.84, 0],
+    [4.325, 2.19, -31.84, 0]
+  ];
+  const TEXT_LINES = [
+    ['Vislumbre', 'tu rostro'],
+    ['Me encontraste', 'justo antes de...'],
+    ['¿Cuanto mas', 'tendré que arder?'],
+    ['Y sin saber', 'vuelvo a prever', 'lo que vendrá']
+  ];
   const frameMat = candleOnly(0x63432e, 0);
   const frameW = 1.95, frameH = 2.6, rail = 0.085;
   const frameDark = candleOnly(0x352319), frameEdge = candleOnly(0x805638);
-  function lyricTex(text) {
+  function lyricTex(lines) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 768; const g = c.getContext('2d');
-    const lines = text === LYRICS_R2[0] ? ['Vislumbre', 'tu rostro'] : ['Me encontraste', 'justo antes de...']; let fs = 64;
+    let fs = 64;
     const font = () => 'italic ' + fs + 'px Georgia, "Times New Roman", serif';
     g.font = font(); while (fs > 24 && Math.max(...lines.map(l => g.measureText(l).width)) > 450) { fs -= 4; g.font = font(); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 10;
     lines.forEach((l, i) => g.fillText(l, 256, 384 + (i - (lines.length - 1) / 2) * fs * 1.2));
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
   }
-  LYRICS_R2.forEach((txt, i) => {
+  LYRICS_R2.forEach((_, i) => {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      uniforms: { uM: { value: lyricTex(txt) }, uI: { value: 0 }, uP: candleLP, uRv: { value: 3.1 } },
+      uniforms: { uM: { value: lyricTex(TEXT_LINES[i]) }, uI: { value: 0 }, uP: candleLP, uRv: { value: 3.1 } },
       vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
       fragmentShader: 'uniform sampler2D uM; uniform float uI; uniform vec3 uP; uniform float uRv; varying vec3 vP; varying vec2 vUv; void main(){ float d = distance(uP, vP); float k = (1. - smoothstep(uRv*.3, uRv, d)) * clamp(uI/1.2, 0., 1.); float a = texture2D(uM, vUv).a * k; gl_FragColor = vec4(linearToOutputTexel(vec4(1., .82, .55, 1.)).rgb, a * .95); }'
     });
     r2Mats.push(m);
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.4), m);
-    const [x, y, z] = POS[i];
+    const [x, y, z, rotation] = POS[i];
     const frame = new THREE.Group();
     frame.position.set(x, y, z);
-    frame.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+    frame.rotation.y = rotation;
     function bar(w,h,bx,by,d,z,mat) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
       mesh.position.set(bx,by,z); frame.add(mesh);
