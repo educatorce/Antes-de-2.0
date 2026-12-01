@@ -201,21 +201,40 @@ const hWallGeo = (function () {   // igual que el plano 16,5 x RH, pero con el h
   for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + W / 2) / W, (p.getY(i) + RH / 2) / RH);
   return g;
 })();
-const hWall = new THREE.Mesh(hWallGeo, new THREE.MeshBasicMaterial({ map: hA.texture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-// Revelado de Hydra por trazos durante 14 segundos desde que se deja la vela.
+// El material aplica el revelado directamente al muestreo de Hydra.
 const hydraReveal = { value: 0 };
-let hydraRevealProgress = 0;
-hWall.material.onBeforeCompile = shader => {
-  shader.uniforms.uReveal = hydraReveal;
-  shader.fragmentShader = 'uniform float uReveal;\n' + shader.fragmentShader;
-  shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-    #include <map_fragment>
-    float grain = fract(sin(dot(floor(vUv * vec2(160.0, 150.0)), vec2(127.1, 311.7))) * 43758.5453);
-    float strokeOrder = 0.8 * (1.0 - vUv.y) + 0.2 * grain;
-    float strokeProgress = uReveal * 1.12 - 0.04;
-    diffuseColor.a *= clamp((strokeProgress - strokeOrder) / 0.08, 0.0, 1.0);
-  `);
+const hydraWallUniforms = {
+  map: { value: hA.texture },
+  uReveal: hydraReveal,
+  uOpacity: { value: 0 }
 };
+let hydraRevealProgress = 0;
+const hWall = new THREE.Mesh(hWallGeo, new THREE.ShaderMaterial({
+  uniforms: hydraWallUniforms,
+  transparent: true, depthWrite: false, toneMapped: false, fog: false,
+  polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D map;
+    uniform float uReveal;
+    uniform float uOpacity;
+    varying vec2 vUv;
+    void main() {
+      float grain = fract(sin(dot(floor(vUv * vec2(160.0, 150.0)), vec2(127.1, 311.7))) * 43758.5453);
+      float strokeOrder = 0.8 * (1.0 - vUv.y) + 0.2 * grain;
+      float strokeProgress = uReveal * 1.12 - 0.04;
+      float reveal = clamp((strokeProgress - strokeOrder) / 0.08, 0.0, 1.0);
+      vec3 color = texture2D(map, vUv).rgb;
+      gl_FragColor = linearToOutputTexel(vec4(color, reveal * uOpacity));
+    }
+  `
+}));
 hWall.position.set(-7.835, RH / 2, ZC); hWall.rotation.set(0, Math.PI / 2, Math.PI);   // pared izquierda libre (cara interior en x=-3.85), mirando a +x, textura girada 180°
 hWall.renderOrder = 1; hWall.material.visible = false; scene.add(hWall);
 logoMat.map = hA.texture;   // el logo de la cerradura usa la misma textura Hydra
@@ -237,7 +256,7 @@ function updateSpiral(dt, T) {
   spAng += dt * 1.3 * k; spiral.rotation.z = spAng;                                 // gira (acelera y frena suave)
   hydraRevealProgress += Math.max(-dt / 12, Math.min(dt / 14, (lit.spiral ? 1 : 0) - hydraRevealProgress));
   hydraReveal.value = hydraRevealProgress * hydraRevealProgress * (3 - 2 * hydraRevealProgress);
-  hWall.material.opacity = k;
+  hydraWallUniforms.uOpacity.value = k;
   hWall.material.visible = k > 0.01 && hydraRevealProgress > 0;
   if ((k > 0.01 && hWall.visible) || (-player.x > 32.1 && logoMesh.visible)) {                                                  // solo se calcula si se ve
     hAcc += dt;
@@ -247,7 +266,7 @@ function updateSpiral(dt, T) {
     hQuad.material = hMat0; renderer.setRenderTarget(hO0); renderer.render(hScene, hCam);
     hMat1.uniforms.tO0.value = hO0.texture; hMat1.uniforms.tPrev.value = hA.texture;
     hQuad.material = hMat1; renderer.setRenderTarget(hB); renderer.render(hScene, hCam);
-    const t = hA; hA = hB; hB = t; hWall.material.map = logoMat.map = hA.texture;
+    const t = hA; hA = hB; hB = t; hydraWallUniforms.map.value = logoMat.map = hA.texture;
     renderer.setRenderTarget(prev);
     }
   }

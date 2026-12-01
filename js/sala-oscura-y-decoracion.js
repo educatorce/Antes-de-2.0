@@ -399,36 +399,51 @@ const extAnim = [];   // animaciones del exterior (se llaman cada cuadro con el 
   });
 })();
 
-// ---- Dibujo en blanco y negro en la pared de entrada de la sala de la espiral (a la derecha de la puerta): se va dibujando de a poco al dejar la vela en el pedestal ----
+// ---- Dos dibujos en la pared de entrada: comparten un revelado de 40 segundos ----
 (function () {
-  const W = 8, H = W * 1289 / 1400;
-  const tex = new THREE.TextureLoader().load(recursosAntesDeEscena["sala-oscura-y-decoracion-19"]);
-  tex.anisotropy = TOUCH ? 4 : 8;
-  const u = { map: { value: tex }, uP: { value: 0 } };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D map; uniform float uP; varying vec2 vUv;' +
-      'float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }' +
-      'void main(){' +
-      '  float lum = texture2D(map, vUv).r;' +
-      '  float ink = clamp((1.0 - lum) * 1.3 - 0.04, 0.0, 1.0);' +                         // tinta: lo claro (papel) queda transparente
-      '  float n = h(floor(vUv * vec2(160.0, 150.0)));' +
-      '  float o = 0.42 * (1.0 - ink) + 0.38 * (1.0 - vUv.y) + 0.2 * n;' +                  // orden de trazo: primero líneas oscuras, de arriba hacia abajo
-      '  float q = uP * 1.12 - 0.04;' +
-      '  float vis = clamp((q - o) / 0.08, 0.0, 1.0);' +
-      '  gl_FragColor = vec4(vec3(0.05), ink * vis);' +
-      '}'
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
-  m.rotation.y = Math.PI;                       // mira hacia dentro de la sala (-z)
-  m.position.set(6.2, 4.6, ZF - 0.16);          // cara interior de la pared de entrada (z = ZF - 0,15), a la derecha de la puerta
-  m.renderOrder = 5; scene.add(m);
+  const progress = { value: 0 };
+  function addDrawing(source, x, height, fallbackAspect) {
+    const geometry = new THREE.PlaneGeometry(1, 1);
+    const u = { map: { value: null }, uP: progress };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform float uP; varying vec2 vUv;' +
+        'float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }' +
+        'void main(){' +
+        '  float lum = texture2D(map, vUv).r;' +
+        '  float ink = clamp((1.0 - lum) * 1.3 - 0.04, 0.0, 1.0);' +                         // tinta: lo claro (papel) queda transparente
+        '  float n = h(floor(vUv * vec2(160.0, 150.0)));' +
+        '  float o = 0.42 * (1.0 - ink) + 0.38 * (1.0 - vUv.y) + 0.2 * n;' +                  // orden de trazo: primero líneas oscuras, de arriba hacia abajo
+        '  float q = uP * 1.12 - 0.04;' +
+        '  float vis = clamp((q - o) / 0.08, 0.0, 1.0);' +
+        '  gl_FragColor = vec4(vec3(0.05), ink * vis);' +
+        '}'
+    });
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.rotation.y = Math.PI;
+    mesh.position.set(x, 4.6, ZF - 0.16);
+    mesh.scale.set(height * fallbackAspect, height, 1);
+    mesh.renderOrder = 5;
+    mesh.visible = false;
+    scene.add(mesh);
+    const texture = new THREE.TextureLoader().load(source, loaded => {
+      mesh.scale.x = height * loaded.image.width / loaded.image.height;
+    });
+    texture.anisotropy = TOUCH ? 4 : 8;
+    u.map.value = texture;
+    return mesh;
+  }
+  const height = 8 * 1289 / 1400;
+  const drawings = [
+    addDrawing(recursosAntesDeEscena["sala-oscura-y-decoracion-19"], 6.2, height, 1400 / 1289),
+    addDrawing('recursos/CA7ORCE%202.jpg.jpeg', -4.325, height, 3 / 4)
+  ];
   let K = 0;
   window.spiralArtStep = function (dt) {
     K += Math.max(-dt / 12, Math.min(dt / 40, (lit.spiral ? 1 : 0) - K));   // se dibuja en ~40 s; si se retoma la vela se borra en ~12 s
-    u.uP.value = K * K * (3 - 2 * K);
-    m.visible = K > 0.001;
+    progress.value = K * K * (3 - 2 * K);
+    for (const mesh of drawings) mesh.visible = K > 0.001;
   };
 })();
 
