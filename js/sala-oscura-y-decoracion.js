@@ -373,7 +373,7 @@ const extAnim = [];   // animaciones del exterior (se llaman cada cuadro con el 
   }
 })();
 
-// ---- Dos puertas falsas en el pasillo de las cortinas (se abren y solo muestran una pared de ladrillos) ----
+// ---- Tres puertas falsas en el pasillo de las cortinas (se abren y solo muestran una pared de ladrillos) ----
 // Se crean al final para no alterar los índices de doors[] (la narración, la luz y el culling dependen de ellos).
 (function () {
   const bc = document.createElement('canvas'); bc.width = bc.height = 256; const g = bc.getContext('2d');
@@ -385,7 +385,7 @@ const extAnim = [];   // animaciones del exterior (se llaman cada cuadro con el 
   for (let i = 0; i < 1500; i++) { g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.18) + ')'; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
   const bt = new THREE.CanvasTexture(bc); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1.6, 4.3); bt.encoding = THREE.sRGBEncoding; bt.anisotropy = TOUCH ? 4 : 8;
   const brickMat = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.95 });
-  [[-1, CD_L], [1, CD_R]].forEach(([side, zd]) => {
+  CORRIDOR_DOORS.forEach(({ side, z: zd, number }) => {
     const xd = side * AL_X;                        // hoja de la puerta, al fondo de su pasillito (abre hacia el pasillo del nicho, no hacia el de cortinas)
     const d = makeDoor(0, 1);
     d.g.position.set(xd, 0, zd + CD_HW); d.base = Math.PI / 2; d.dir = side; d.cx = xd; d.cz = zd; d.ax = 'x';
@@ -403,11 +403,8 @@ const extAnim = [];   // animaciones del exterior (se llaman cada cuadro con el 
         for(const x of [.20,1.40]) box(d.g,.045,.65,.035,x,y,face*.081,trim);
         for(const yy of [y-.31,y+.31]) box(d.g,1.24,.045,.035,.8,yy,face*.081,trim);
       }
-      const pc=document.createElement('canvas');pc.width=256;pc.height=128;
-      const ctx=pc.getContext('2d');ctx.fillStyle='#96764b';ctx.fillRect(0,0,256,128);ctx.strokeStyle='#594326';ctx.lineWidth=8;ctx.strokeRect(6,6,244,116);ctx.fillStyle='#241a12';ctx.font='bold 76px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('XIV',128,66);
-      const tex=new THREE.CanvasTexture(pc);tex.encoding=THREE.sRGBEncoding;
-      const plaque=new THREE.Mesh(new THREE.PlaneGeometry(.30,.15),new THREE.MeshStandardMaterial({map:tex,roughness:.65}));plaque.position.set(.8,2.13,face*.106);if(face<0)plaque.rotation.y=Math.PI;d.g.add(plaque);
     }
+    addDoorNumber(d, number);
     const arch=new THREE.Group();arch.position.set(xd-side*.12,0,zd);arch.rotation.y=Math.PI/2;arch.userData.roomMask=1<<3;
     for(const x of [-.77,.77]) {box(arch,.06,2.44,.08,x,1.22,0,walnut);box(arch,.025,2.44,.10,x,1.22,0,trim);}
     box(arch,1.60,.10,.10,0,2.45,0,walnut);box(arch,1.60,.045,.13,0,2.52,0,trim);scene.add(arch);

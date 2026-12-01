@@ -12,6 +12,31 @@ function makeDoor(z, dir, x = 0) {
   const d = { g, z, dir, t: 0, target: 0, cx: x, cz: z, ax: 'z', base: 0, box: { x0: x - 0.8, x1: x + 0.8, z0: z - 0.1, z1: z + 0.1 } };
   doors.push(d); return d;
 }
+function addDoorNumber(door, number) {
+  const plaqueCanvas = document.createElement('canvas');
+  plaqueCanvas.width = 256;
+  plaqueCanvas.height = 128;
+  const ctx = plaqueCanvas.getContext('2d');
+  ctx.fillStyle = '#96764b';
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.strokeStyle = '#594326';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, 244, 116);
+  ctx.fillStyle = '#241a12';
+  ctx.font = 'bold 76px Georgia';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(number, 128, 66);
+  const texture = new THREE.CanvasTexture(plaqueCanvas);
+  texture.encoding = THREE.sRGBEncoding;
+  const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.65 });
+  for (const face of [-1, 1]) {
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.15), material);
+    plaque.position.set(0.8, 2.13, face * 0.106);
+    if (face < 0) plaque.rotation.y = Math.PI;
+    door.g.add(plaque);
+  }
+}
 makeDoor(0, -1);    // entrada (abre hacia afuera)
 makeDoor(-16, 1);    // puerta detrás de la pirámide (abre hacia la sala 2)
 
