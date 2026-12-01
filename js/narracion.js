@@ -195,6 +195,7 @@ const narr = (function () {
     againEl.style.display = 'none'; creditsEl.classList.remove('on');
     fadeEl.style.transition = 'opacity 1.2s'; fadeEl.classList.remove('on');
     player.x = 0; player.z = 40; player.y = 0; player.yaw = 0; player.pitch = 0;
+    portero.reset();
     doors.forEach(d => { d.target = 0; });
     pre.reset(); resetCorridorFixtures();
     if (window.torchesReset) torchesReset();   // las antorchas vuelven a apagarse

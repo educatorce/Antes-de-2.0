@@ -103,21 +103,132 @@ const extAmb = (function () {
   const Z_R1_END = -16.2;                             // al salir de la sala 1 por el fondo se corta
   const SRC = recursosAntesDeAudio["ambientes-4"];
   let ctx = null, buf = null, src = null, g = null, v = 0, moved = false, hgDone = false;
+  let bellMute = null, bell = null, reverbBuffer = null, vocalClips = null, lastClip = -1;
   function b64buf(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
   function init() {
+    if (menuPaused) return;
     if (ctx) { try { if (ctx.state !== 'running') ctx.resume(); } catch (_) {} return; }
     try {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
       const AC = window.AudioContext || window.webkitAudioContext; ctx = trackAudio(new AC());
-      g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
+      g = ctx.createGain(); g.gain.value = 0;
+      bellMute = ctx.createGain();
+      g.connect(bellMute); bellMute.connect(ctx.destination);
       const bad = e => { buf = null; console.warn('Ambiente exterior: no se pudo decodificar', e); };
       try { const p = ctx.decodeAudioData(b64buf(SRC.split(',')[1]), b => { buf = b; }, bad); if (p && p.catch) p.catch(bad); } catch (e) { bad(e); }
       ctx.resume();
     } catch (e) { ctx = null; console.warn('Ambiente exterior: Web Audio no disponible', e); }
   }
+  function sound(duration, sample) {
+    const rate = ctx.sampleRate;
+    const buffer = ctx.createBuffer(1, Math.ceil(duration * rate), rate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = sample(i / rate);
+    return buffer;
+  }
+  function play(buffer, destination, time, offset = 0, duration = buffer.duration) {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(destination);
+    source.onended = () => source.disconnect();
+    source.start(time, offset, duration);
+    return source;
+  }
+  function selectVocalClips(buffer) {
+    const channel = buffer.getChannelData(0);
+    const length = Math.min(buffer.length, Math.round(6 * buffer.sampleRate));
+    const last = buffer.length - length;
+    const step = Math.max(1, Math.round(3 * buffer.sampleRate));
+    const clips = [];
+    for (let start = 0; ; start = Math.min(last, start + step)) {
+      let power = 0;
+      for (let i = start; i < start + length; i += 64) power += channel[i] ** 2;
+      clips.push({ offset: start / buffer.sampleRate, power });
+      if (start === last) break;
+    }
+    const threshold = Math.max(...clips.map(clip => clip.power)) * 0.03;
+    return clips.filter(clip => clip.power > threshold)
+      .map(({ offset }) => ({ offset, duration: length / buffer.sampleRate }));
+  }
+  function ring() {
+    init();
+    if (!ctx || !bellMute || narr.muted) return;
+    const returning = bell?.returning ?? 0;
+    stopBell();
+    const output = ctx.createGain();
+    output.connect(ctx.destination);
+    const click = sound(0.055, t => 0.28 * (Math.random() * 2 - 1) * Math.exp(-110 * t));
+    const cue = { output, sources: [play(click, output, ctx.currentTime)], returning, end: Infinity };
+    bell = cue;
+    stems.vocals.then(buffer => {
+      if (bell !== cue) return;
+      if (buffer && !vocalClips) vocalClips = selectVocalClips(buffer);
+      if (!vocalClips?.length || narr.muted) { cue.returning = 0; cue.end = ctx.currentTime + 0.08; return; }
+      const excludeLast = lastClip >= 0 && vocalClips.length > 1;
+      let index = Math.floor(Math.random() * (vocalClips.length - Number(excludeLast)));
+      if (excludeLast && index >= lastClip) index++;
+      playVocal(cue, buffer, vocalClips[index]);
+      lastClip = index;
+    }).catch(error => {
+      if (bell === cue) resetBell();
+      console.warn('Timbre: no se pudo reproducir la voz', error);
+    });
+  }
+  function playVocal(cue, buffer, clip) {
+    const now = ctx.currentTime;
+    const answer = now + 0.62;
+    const end = answer + clip.duration;
+    cue.returning = end + 2.75;
+
+    if (!reverbBuffer) {
+      const scale = Math.sqrt(3 * 4.3 / ctx.sampleRate);
+      reverbBuffer = sound(3.1, t => {
+        if (t < 0.035) return 0;
+        return scale * (Math.random() * 2 - 1) * Math.exp(-2.15 * (t - 0.035));
+      });
+    }
+    const reverb = ctx.createConvolver();
+    reverb.normalize = false;
+    reverb.buffer = reverbBuffer;
+    const wet = ctx.createGain(), direct = ctx.createGain();
+    wet.gain.value = 0.95;
+    direct.gain.value = 0.10;
+    reverb.connect(wet); wet.connect(cue.output); direct.connect(cue.output);
+
+    const envelope = ctx.createGain();
+    const fade = Math.min(0.07, clip.duration / 3);
+    envelope.gain.setValueAtTime(0, answer);
+    envelope.gain.linearRampToValueAtTime(1, answer + fade);
+    envelope.gain.setValueAtTime(1, end - fade);
+    envelope.gain.linearRampToValueAtTime(0, end);
+    const highpass = ctx.createBiquadFilter(), lowpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass'; highpass.frequency.value = 210;
+    lowpass.type = 'lowpass'; lowpass.frequency.value = 3200;
+    envelope.connect(highpass); highpass.connect(lowpass);
+    lowpass.connect(direct); lowpass.connect(reverb);
+    cue.sources.push(play(buffer, envelope, answer, clip.offset, clip.duration));
+    cue.end = cue.returning + 0.9;
+  }
+  function stopBell() {
+    if (!bell) return;
+    for (const source of bell.sources) source.stop();
+    bell.output.disconnect();
+    bell = null;
+  }
+  function resetBell() {
+    stopBell();
+    if (bellMute) bellMute.gain.setTargetAtTime(1, ctx.currentTime, 0.18);
+  }
   const cl = (x, a, b) => Math.max(a, Math.min(b, x));
   function update(dt) {
     if (!ctx) return;
+    if (bell) {
+      if (ctx.currentTime >= bell.end) stopBell();
+      else bell.output.gain.value = narr.muted ? 0 : 1;
+    }
+    // La pista sigue corriendo durante el fundido, con su volumen de zona.
+    const duckBell = bell && ctx.currentTime < bell.returning;
+    bellMute.gain.setTargetAtTime(duckBell ? 0 : 1, ctx.currentTime, duckBell ? 0.095 : 0.18);
     const z = player.z, atStart = Math.abs(player.x) < 0.01 && Math.abs(z - 40) < 0.01;   // posición inicial (también tras reiniciar)
     if (atStart) { moved = false; hgDone = false; } else moved = true;                  // el primer paso lo activa (al reiniciar se rearma)
     if (lit.pyr) hgDone = true;                                                         // al interactuar con el reloj de arena el exterior se despide para siempre
@@ -129,7 +240,7 @@ const extAmb = (function () {
     else if (src && gate <= 0.001 && v < 0.002) { try { src.stop(); src.disconnect(); } catch (_) {} src = null; }
     g.gain.setTargetAtTime(v, ctx.currentTime, 0.04);
   }
-  return { init, update };
+  return { init, update, ring, resetBell };
 })();
 ['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, () => extAmb.init(), { passive: true }));
 

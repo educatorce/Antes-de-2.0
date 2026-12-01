@@ -151,17 +151,24 @@ function wallFx(t,inK){
 var AC=window.AudioContext||window.webkitAudioContext,ctx=null;
 var dec=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,44100,44100);
 var buffers=[],nodes=[],audioOn=false,stemsReady=false,master=null,silent=false;   // silent: sin stems.js (o si falla la decodificación) los objetos se activan igual, solo que sin sonido
+var resolveVocals;
+const vocals = new Promise(resolve => { resolveVocals = resolve; });
+const vocalIndex = DEF.findIndex(stem => stem.id === 'vocals');
+const decodeOrder = [vocalIndex, ...DEF.map((_, i) => i).filter(i => i !== vocalIndex)];
 function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
 function toMono(buf){
   var m=dec.createBuffer(1,buf.length,buf.sampleRate),o=m.getChannelData(0),l=buf.getChannelData(0),r=buf.numberOfChannels>1?buf.getChannelData(1):l;
   for(var i=0;i<o.length;i++)o[i]=(l[i]+r[i])*.5;return m;
 }
-function goSilent(){silent=true;stemsReady=true}
-function next(i){
-  if(i>=DEF.length){stemsReady=true;return}
+function goSilent(){resolveVocals(null);silent=true;stemsReady=true}
+function next(step){
+  if(step>=decodeOrder.length){stemsReady=true;return}
+  const i = decodeOrder[step];
   try{
     dec.decodeAudioData(b64(window.STEMS[DEF[i].id])).then(function(b){
-      buffers[i]=touch?toMono(b):b;window.STEMS[DEF[i].id]=null;setTimeout(function(){next(i+1)},250);
+      buffers[i]=touch?toMono(b):b;
+      if (i === vocalIndex) resolveVocals(b);
+      window.STEMS[DEF[i].id]=null;setTimeout(function(){next(step+1)},250);
     }).catch(goSilent);
   }catch(_){goSilent()}
 }
@@ -238,6 +245,6 @@ function reset(){   // al reiniciar: apaga todos los stems (y silencia su audio)
     if(ctx&&nodes&&nodes[i]){var gp=nodes[i].gain.gain,now=ctx.currentTime;gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now);gp.linearRampToValueAtTime(0,now+.06)}
   });
 }
-return {update:update,nearest:nearest,toggle:toggle,reset:reset,pick:pick,prompt:prompt,done:function(){return painting.isDone()},painting:painting,isOn:function(i){return !!(items[i]&&items[i].on)}};
+return {update:update,nearest:nearest,toggle:toggle,reset:reset,pick:pick,prompt:prompt,done:function(){return painting.isDone()},painting:painting,isOn:function(i){return !!(items[i]&&items[i].on)},vocals};
 })();
 

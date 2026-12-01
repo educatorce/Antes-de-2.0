@@ -4,7 +4,7 @@ const keys = {};
 addEventListener('keydown', e => {
   if (!bootStarted || startEl.style.display !== 'none') return;
   keys[e.code] = true;
-  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyE' && !e.repeat) interact();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -14,6 +14,7 @@ function closestDoor() {
   return best;
 }
 function interact(fromPrompt) {
+  if (portero.pick()) { portero.ring(); return; }
   if (!fromPrompt) { const i = stems.nearest(); if (i >= 0) { stems.toggle(i); return; } }
   const pp = nearestProp(), cd = closestDoor();
   if (pp && (!cd || pp.d <= Math.hypot(player.x - cd.cx, player.z - cd.cz))) { toggleProp(pp.key); return; }
@@ -141,7 +142,14 @@ if (TOUCH) {
     for (const t of e.changedTouches) {
       const p = tch[t.identifier]; if (!p) continue;
       if (p.mv) { stick.x = 0; stick.y = 0; joy.style.display = 'none'; }
-      if (e.type === 'touchend' && p.d < 14 && performance.now() - p.t < 450) { const k = stems.pick(t.clientX, t.clientY); if (k >= 0) stems.toggle(k); else if (!tapProp(t.clientX, t.clientY)) tapDoor(t.clientX, t.clientY); }
+      if (e.type === 'touchend' && p.d < 14 && performance.now() - p.t < 450) {
+        if (portero.pick(t.clientX / innerWidth * 2 - 1, 1 - t.clientY / innerHeight * 2)) portero.ring();
+        else {
+          const k = stems.pick(t.clientX, t.clientY);
+          if (k >= 0) stems.toggle(k);
+          else if (!tapProp(t.clientX, t.clientY)) tapDoor(t.clientX, t.clientY);
+        }
+      }
       delete tch[t.identifier];
     }
   };

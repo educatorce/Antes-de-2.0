@@ -260,9 +260,11 @@ function tick(now) {
   if(stage!==assistKey){assistKey=stage;assistTime=0;}
   if(stage && bootStarted && !narr.speaking && !document.hidden)assistTime+=Math.min(raw,.25);
   showAssist(assistTime>=30?objective:assistTime>=15?subtle:'',dt,narr.speaking||!bootStarted||finale.on||narr.ending);
+  portero.update(dt);
+  camera.updateMatrixWorld();
   const nd = closestDoor(), sp = stems.prompt();
   const np = nearestProp(), pd = nd ? Math.hypot(player.x - nd.cx, player.z - nd.cz) : 99;
-  let ptxt = sp;
+  let ptxt = sp || (portero.pick() ? (TOUCH ? 'Toca el timbre' : '<b>E</b> · Tocar el timbre') : '');
   if (!ptxt && np && np.d <= pd) ptxt = propPrompt(np.key);
   else if (!ptxt && nd) ptxt = nd.locked ? (nd.lockMsg || 'La puerta no se abre') : (!nd.target && doorRequirement(nd)) ? doorRequirement(nd) : (TOUCH ? 'Toca la puerta para ' : 'Presiona <b>E</b> para ') + (nd.target ? (TOUCH ? 'cerrarla' : 'cerrar la puerta') : (TOUCH ? 'abrirla' : 'abrir la puerta'));
   if(nd && !nd.target && doorRequirement(nd) && ptxt===doorRequirement(nd) && ptxt!=='Escucha la narración para avanzar') ptxt='';
