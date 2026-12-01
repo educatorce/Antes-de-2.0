@@ -37,6 +37,43 @@ function addDoorNumber(door, number) {
     door.g.add(plaque);
   }
 }
+
+function decorateCorridorDoor(door, number, side = 1) {
+  const walnut = new THREE.MeshStandardMaterial({ color: 0x493022, roughness: 0.82 });
+  const inset = new THREE.MeshStandardMaterial({ color: 0x382419, roughness: 0.88 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x765039, roughness: 0.72 });
+  door.g.children[0].material = walnut;
+  function box(parent, width, height, depth, x, y, z, material) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+  }
+  for (const face of [-1, 1]) {
+    for (const y of [0.43, 1.16, 1.91]) {
+      box(door.g, 1.18, 0.58, 0.018, 0.8, y, face * 0.069, inset);
+      for (const x of [0.20, 1.40]) box(door.g, 0.045, 0.65, 0.035, x, y, face * 0.081, trim);
+      for (const edgeY of [y - 0.31, y + 0.31]) box(door.g, 1.24, 0.045, 0.035, 0.8, edgeY, face * 0.081, trim);
+    }
+  }
+  addDoorNumber(door, number);
+  const frame = new THREE.Group();
+  frame.position.set(door.cx, door.g.position.y, door.cz);
+  if (door.ax === 'x') {
+    frame.position.x -= side * 0.12;
+    frame.rotation.y = Math.PI / 2;
+  } else {
+    frame.position.z += side * 0.12;
+  }
+  frame.userData.roomMask = door.vm === undefined ? (1 << 3) | (1 << 4) : door.vm;
+  for (const x of [-0.77, 0.77]) {
+    box(frame, 0.06, 2.44, 0.08, x, 1.22, 0, walnut);
+    box(frame, 0.025, 2.44, 0.10, x, 1.22, 0, trim);
+  }
+  box(frame, 1.60, 0.10, 0.10, 0, 2.45, 0, walnut);
+  box(frame, 1.60, 0.045, 0.13, 0, 2.52, 0, trim);
+  scene.add(frame);
+}
+
 makeDoor(0, -1);    // entrada (abre hacia afuera)
 makeDoor(-16, 1);    // puerta detrás de la pirámide (abre hacia la sala 2)
 

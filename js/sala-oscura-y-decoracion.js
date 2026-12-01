@@ -392,23 +392,7 @@ const extAnim = [];   // animaciones del exterior (se llaman cada cuadro con el 
     d.g.position.set(xd, 0, zd + CD_HW); d.base = Math.PI / 2; d.dir = side; d.cx = xd; d.cz = zd; d.ax = 'x';
     d.box = { x0: xd - 0.1, x1: xd + 0.1, z0: zd - CD_HW, z1: zd + CD_HW };
     d.vm = 1 << 3; d.free = true; doorGroups.add(d.g);   // se ve junto con el pasillo; no espera la narración
-    // Decoración solidaria con la hoja; no altera bisagra ni colisiones.
-    const walnut=new THREE.MeshStandardMaterial({color:0x493022,roughness:.82});
-    const inset=new THREE.MeshStandardMaterial({color:0x382419,roughness:.88});
-    const trim=new THREE.MeshStandardMaterial({color:0x765039,roughness:.72});
-    d.g.children[0].material=walnut;
-    const box=(parent,w,h,t,x,y,z,mat)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),mat);m.position.set(x,y,z);parent.add(m);return m;};
-    for(const face of [-1,1]) {
-      for(const y of [.43,1.16,1.91]) {
-        box(d.g,1.18,.58,.018,.8,y,face*.069,inset);
-        for(const x of [.20,1.40]) box(d.g,.045,.65,.035,x,y,face*.081,trim);
-        for(const yy of [y-.31,y+.31]) box(d.g,1.24,.045,.035,.8,yy,face*.081,trim);
-      }
-    }
-    addDoorNumber(d, number);
-    const arch=new THREE.Group();arch.position.set(xd-side*.12,0,zd);arch.rotation.y=Math.PI/2;arch.userData.roomMask=1<<3;
-    for(const x of [-.77,.77]) {box(arch,.06,2.44,.08,x,1.22,0,walnut);box(arch,.025,2.44,.10,x,1.22,0,trim);}
-    box(arch,1.60,.10,.10,0,2.45,0,walnut);box(arch,1.60,.045,.13,0,2.52,0,trim);scene.add(arch);
+    decorateCorridorDoor(d, number, side);
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(2 * CD_HW, 2.4), brickMat);   // pared de ladrillos al fondo del hueco, mirando al pasillo
     addBox(0.14, 1.1, 2 * CD_HW, xd, 2.95, zd, wallC, false);   // dintel sobre la hoja: tapa el vacío entre la puerta (2,4 m) y el techo del pasillito (3,5 m)
     wall.position.set(side * 3.69, 1.2, zd); wall.rotation.y = -side * Math.PI / 2; scene.add(wall);

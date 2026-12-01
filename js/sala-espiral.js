@@ -4,7 +4,7 @@ addBox(7.35, 3.5, 0.3, -4.475, 1.75, ZF, wall4);
 addBox(11.35, 3.5, 0.3, 6.475, 1.75, ZF, wall4);
 addBox(1.6, 1.1, 0.3, 0, 2.95, ZF, wall4, false);
 const corridorExitDoor = makeDoor(ZF, 1);
-addDoorNumber(corridorExitDoor, 'XIV');
+decorateCorridorDoor(corridorExitDoor, 'XIV');
 addBox(0.3, 3.5, 16.8, 12, 1.75, ZC, wall4);   // pared derecha (ya sin puerta: la de los stems pasó a la pared izquierda)
 addBox(20.45, 3.5, 0.3, 2.075, 1.75, ZB, wall4);
 // La sala de la espiral es un cubo: las 4 paredes suben de 3,5 m hasta RH (≈ ancho y fondo interiores ~16 m). Sin colisión extra (el jugador no llega ahí).
