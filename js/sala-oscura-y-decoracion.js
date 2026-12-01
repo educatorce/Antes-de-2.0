@@ -53,7 +53,8 @@ const pre = (function () {
 
   // Detrás de cada puerta hay una copia exacta del arranque del pasillo (suelo de ajedrez, cortinas y paredes en fase con el real).
   // Al avanzar unos metros, el jugador se desplaza en x hasta el pasillo verdadero sin que se note: las dos puertas dan al mismo pasillo.
-  const DZ0 = -51.85 + 3 * 1.3, DZ1 = -70, DL = DZ0 - DZ1, DCZ = (DZ0 + DZ1) / 2;   // el suelo empieza en fase con el del pasillo real (período 1,3 m)
+  // Las copias terminan después del traslado al pasillo real y antes del nicho XI.
+  const DZ0 = -51.85 + 3 * 1.3, DZ1 = -60.5, DL = DZ0 - DZ1, DCZ = (DZ0 + DZ1) / 2;   // el suelo empieza en fase con el del pasillo real (período 1,3 m)
   const ceilM = new THREE.MeshStandardMaterial({ color: 0x1d1618 });
   const dup = [];   // piezas de las copias del pasillo (las usa el reflejo del piso para mostrar lo que hay tras las puertas)
   function curtainAt(side, cx) {
@@ -75,7 +76,7 @@ const pre = (function () {
     fm.rotation.x = -Math.PI / 2; fm.position.set(cx, 0.012, DCZ); scene.add(fm);
     curtainAt(-1, cx); curtainAt(1, cx);
     for(const side of [-1,1]) dup.push(corridorRodDetails(cx,side,DZ0-0.2,DZ1+0.2));
-    for(let i=0;i<4;i++) dup.push(corridorChandelier(cx,-54.5-i*4,i));
+    for (let i = 0; -54.5 - i * 4 > DZ1 + 0.5; i++) dup.push(corridorChandelier(cx, -54.5 - i * 4, i));
   });
 
   // Sellado: al avanzar ~2 m tras la puerta se cierran y bloquean ambas; poco después el jugador pasa al pasillo real

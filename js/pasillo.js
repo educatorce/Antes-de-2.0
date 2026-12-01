@@ -5,10 +5,12 @@ const CC_Z0 = -52.15, CC_Z1 = -94.85, CC_LEN = CC_Z0 - CC_Z1, CC_CZ = (CC_Z0 + C
 const wallC = new THREE.MeshStandardMaterial({ color: 0x2e2226 });
 // Puertas laterales ordenadas desde la entrada hacia la salida del pasillo.
 const CD_HW = 0.8;
+// Cuatro intervalos iguales entre el comienzo del pasillo y la salida XIV.
+const CORRIDOR_DOOR_SPACING = CORR_LEN / 4;
 const CORRIDOR_DOORS = [
-  { side: -1, z: -71.2, number: 'I' },
-  { side: -1, z: -74, number: 'II' },
-  { side: 1, z: -82, number: 'III' }
+  { side: 1, z: CORR_Z0 - CORRIDOR_DOOR_SPACING, number: 'XI' },
+  { side: -1, z: CORR_Z0 - 2 * CORRIDOR_DOOR_SPACING, number: 'XII' },
+  { side: 1, z: CORR_Z0 - 3 * CORRIDOR_DOOR_SPACING, number: 'XIII' }
 ];
 const AL_X = 3.5;   // las hojas abren dentro de los nichos laterales
 function corridorSegments(side, start, end, halfGap) {
