@@ -202,6 +202,20 @@ const hWallGeo = (function () {   // igual que el plano 16,5 x RH, pero con el h
   return g;
 })();
 const hWall = new THREE.Mesh(hWallGeo, new THREE.MeshBasicMaterial({ map: hA.texture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+// Revelado de Hydra por trazos durante 14 segundos desde que se deja la vela.
+const hydraReveal = { value: 0 };
+let hydraRevealProgress = 0;
+hWall.material.onBeforeCompile = shader => {
+  shader.uniforms.uReveal = hydraReveal;
+  shader.fragmentShader = 'uniform float uReveal;\n' + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+    #include <map_fragment>
+    float grain = fract(sin(dot(floor(vUv * vec2(160.0, 150.0)), vec2(127.1, 311.7))) * 43758.5453);
+    float strokeOrder = 0.8 * (1.0 - vUv.y) + 0.2 * grain;
+    float strokeProgress = uReveal * 1.12 - 0.04;
+    diffuseColor.a *= clamp((strokeProgress - strokeOrder) / 0.08, 0.0, 1.0);
+  `);
+};
 hWall.position.set(-7.835, RH / 2, ZC); hWall.rotation.set(0, Math.PI / 2, Math.PI);   // pared izquierda libre (cara interior en x=-3.85), mirando a +x, textura girada 180°
 hWall.renderOrder = 1; hWall.material.visible = false; scene.add(hWall);
 logoMat.map = hA.texture;   // el logo de la cerradura usa la misma textura Hydra
@@ -221,7 +235,10 @@ function updateSpiral(dt, T) {
   spiral.position.y = SP_Y0 + (SP_Y1 - SP_Y0) * (spRise * spRise * (3 - 2 * spRise));   // suavizado (ease in/out)
   spiral.material.emissiveIntensity = 3 * k * (0.85 + 0.15 * Math.sin(T * 4));   // brilla
   spAng += dt * 1.3 * k; spiral.rotation.z = spAng;                                 // gira (acelera y frena suave)
-  hWall.material.opacity = k; hWall.material.visible = k > 0.01;
+  hydraRevealProgress += Math.max(-dt / 12, Math.min(dt / 14, (lit.spiral ? 1 : 0) - hydraRevealProgress));
+  hydraReveal.value = hydraRevealProgress * hydraRevealProgress * (3 - 2 * hydraRevealProgress);
+  hWall.material.opacity = k;
+  hWall.material.visible = k > 0.01 && hydraRevealProgress > 0;
   if ((k > 0.01 && hWall.visible) || (-player.x > 32.1 && logoMesh.visible)) {                                                  // solo se calcula si se ve
     hAcc += dt;
     if (hAcc >= 1 / 30 - 0.002) {   // el patrón Hydra se actualiza a 30 Hz (la mitad del trabajo de GPU)
