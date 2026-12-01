@@ -437,7 +437,7 @@ const extAnim = [];   // animaciones del exterior (se llaman cada cuadro con el 
   const height = 8 * 1289 / 1400;
   const drawings = [
     addDrawing(recursosAntesDeEscena["sala-oscura-y-decoracion-19"], 6.2, height, 1400 / 1289),
-    addDrawing('recursos/CA7ORCE%202.jpg.jpeg', -4.325, height, 3 / 4)
+    addDrawing('recursos/dibujo-espiral.webp', -4.325, height, 3 / 4)
   ];
   let K = 0;
   window.spiralArtStep = function (dt) {

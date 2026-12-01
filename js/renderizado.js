@@ -95,12 +95,17 @@ function limitPointLights() {
   for (let i = 0; i < plList.length; i++) plList[i].visible = i < MAX_PL;
 }
 const clock = new THREE.Clock();
+let revealTime = null;
+document.addEventListener('visibilitychange', () => { revealTime = null; });
 function tick(now) {
   if (TOUCH && now !== undefined && now - lastT < 14.5) { requestAnimationFrame(tick); return; }   // tope de 60 fps en móviles de 120 Hz
   lastT = now === undefined ? performance.now() : now;
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
-  if(bootFrameReady && (!bootStarted || menuPaused)){clock.elapsedTime-=raw;renderer.render(scene,camera);requestAnimationFrame(tick);return;}
+  if(bootFrameReady && (!bootStarted || menuPaused)){revealTime=null;clock.elapsedTime-=raw;renderer.render(scene,camera);requestAnimationFrame(tick);return;}
   if(narr.ending||finale.on)document.body.classList.remove('playing');else if(bootStarted)document.body.classList.add('playing');
+  const frameTime = performance.now();
+  const revealDelta = document.hidden || revealTime === null ? 0 : (frameTime - revealTime) / 1000;
+  revealTime = document.hidden ? null : frameTime;
   const fz = finale.on;   // final: sin control del jugador
   const fwd = fz ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
   const str = fz ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x;
@@ -209,7 +214,7 @@ function tick(now) {
   ground.material.color.setHex(0x35663a).multiplyScalar(0.55 + 0.45 * exK);
   sky.position.copy(camera.position); sky.material.uniforms.uTime.value = T; for (const fn of extAnim) fn(T);
   const flick = 0.85 + 0.1 * Math.sin(T * 13) + 0.05 * Math.sin(T * 29.7) + 0.04 * Math.random();
-  updateProps(dt, T); updateSpiral(dt, T);
+  updateProps(dt, T); updateSpiral(dt, T, revealDelta);
   corrAmb.update(dt);
   roomAmb.update(dt);
   extAmb.update(dt);
@@ -266,7 +271,7 @@ function tick(now) {
 
   if (hintOn && player.z < -0.5) { hintOn = false; hintEl.style.transition = 'opacity .6s'; hintEl.style.opacity = 0; }   // la pista solo se ve hasta cruzar la primera puerta
   pyramidShell.userData.track(dt, camera.position);   // el ojo de la pirámide sigue al usuario
-  if (window.spiralArtStep) spiralArtStep(dt);
+  if (window.spiralArtStep) spiralArtStep(revealDelta);
   if (window.torchStep) torchStep(dt);
   updateCull();
   glassRoof.postCull();

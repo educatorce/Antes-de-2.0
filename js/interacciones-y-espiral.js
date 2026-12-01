@@ -21,7 +21,7 @@ function toggleProp(k) {
     return;
   }
   if (k === 'spiral') {                                   // pedestal: soltar la vela activa la espiral; volver a tomarla la apaga
-    if (candleState === 'held') { candleState = 'placed'; lit.spiral = true; sfx.prop('spiral', true); }
+    if (candleState === 'held') { candleState = 'placed'; hydraRevealProgress = 0; lit.spiral = true; sfx.prop('spiral', true); }
     else if (candleState === 'placed') { candleState = 'held'; lit.spiral = false; sfx.prop('spiral', false); }
     return;
   }
@@ -227,7 +227,8 @@ const hWall = new THREE.Mesh(hWallGeo, new THREE.ShaderMaterial({
     varying vec2 vUv;
     void main() {
       float grain = fract(sin(dot(floor(vUv * vec2(160.0, 150.0)), vec2(127.1, 311.7))) * 43758.5453);
-      float strokeOrder = 0.8 * (1.0 - vUv.y) + 0.2 * grain;
+      float strokes = 0.5 + 0.5 * sin(78.0 * vUv.x + 7.0 * sin(15.0 * vUv.y));
+      float strokeOrder = 0.65 * strokes + 0.25 * grain + 0.1 * (1.0 - vUv.y);
       float strokeProgress = uReveal * 1.12 - 0.04;
       float reveal = clamp((strokeProgress - strokeOrder) / 0.08, 0.0, 1.0);
       vec3 color = texture2D(map, vUv).rgb;
@@ -240,7 +241,7 @@ hWall.renderOrder = 1; hWall.material.visible = false; scene.add(hWall);
 logoMat.map = hA.texture;   // el logo de la cerradura usa la misma textura Hydra
 let hT = 0, spAng = 0, hAcc = 0, spRise = 0, spDirection = 1;
 const SP_Y0 = 1.9, SP_Y1 = RH - Math.SQRT2 * 1.7 - 0.05;   // altura inicial (pared) y final: pegada al techo (queda ~0,6 m bajo el techo)
-function updateSpiral(dt, T) {
+function updateSpiral(dt, T, revealDelta) {
   const k = litK.spiral;
   if (lit.spiral) {
     if (spDirection === 1) {
@@ -254,7 +255,7 @@ function updateSpiral(dt, T) {
   spiral.position.y = SP_Y0 + (SP_Y1 - SP_Y0) * (spRise * spRise * (3 - 2 * spRise));   // suavizado (ease in/out)
   spiral.material.emissiveIntensity = 3 * k * (0.85 + 0.15 * Math.sin(T * 4));   // brilla
   spAng += dt * 1.3 * k; spiral.rotation.z = spAng;                                 // gira (acelera y frena suave)
-  hydraRevealProgress += Math.max(-dt / 12, Math.min(dt / 14, (lit.spiral ? 1 : 0) - hydraRevealProgress));
+  hydraRevealProgress += Math.max(-revealDelta / 12, Math.min(revealDelta / 14, (lit.spiral ? 1 : 0) - hydraRevealProgress));
   hydraReveal.value = hydraRevealProgress * hydraRevealProgress * (3 - 2 * hydraRevealProgress);
   hydraWallUniforms.uOpacity.value = k;
   hWall.material.visible = k > 0.01 && hydraRevealProgress > 0;

@@ -32,7 +32,7 @@ canvas{touch-action:none}
 #again{position:fixed;left:50%;top:54%;transform:translateX(-50%);display:none;background:none;border:1px solid #14202b;color:#14202b;border-radius:999px;padding:10px 22px;font:inherit;font-size:15px;cursor:pointer}
 
 #boot{position:fixed;inset:0;z-index:1000;background:#080808;color:#eee;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;font-family:Georgia,serif;transition:opacity .45s}
-#boot .brand{font-size:clamp(28px,7vw,54px);letter-spacing:.2em;margin-bottom:24px}
+#boot .brand{display:block;width:clamp(150px,45vw,270px);height:auto;margin:0 auto 24px}
 #boot .loader{width:140px;height:2px;background:#333;overflow:hidden;margin:20px auto}
 #boot .loader:after{content:'';display:block;width:45%;height:100%;background:#b69a68;animation:bootload 1.4s ease-in-out infinite alternate}
 @keyframes bootload{from{transform:translateX(-100%)}to{transform:translateX(225%)}}
