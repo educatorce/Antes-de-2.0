@@ -219,7 +219,12 @@ function prompt(){
   return (touch?'Toca para ':'Presiona <b>E</b> para ')+(items[i].on?'apagar':'encender');
 }
 function update(t){
-  var vx=-player.x,inK=clamp((vx-5)/3,0,1)*(1-clamp((vx-32.1)/1.2,0,1)),aud=clamp((vx-5)/3,0,1),aim=nearest();
+  const vx = -player.x;
+  const [, , minZ, maxZ] = ROOMS.r4;
+  const withinRoomDepth = player.z >= minZ && player.z <= maxZ;
+  const aud = clamp((vx - 5) / 3, 0, 1);
+  const inK = withinRoomDepth ? aud * (1 - clamp((vx - 32.1) / 1.2, 0, 1)) : 0;
+  const aim = nearest();
   ambL.intensity=.35*inK;lampL.intensity=.8*inK;
   if(master)master.gain.value=aud*narr.duck;
   items.forEach(function(it,i){
