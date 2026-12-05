@@ -1,0 +1,29 @@
+name: Preparar imágenes de la espiral
+on:
+  push:
+    branches: [preparar-imagen-espiral-e2501fa]
+    paths: ['.github/workflows/imagen-espiral.yml']
+permissions:
+  contents: read
+jobs:
+  convertir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Convertir los dos recursos gráficos públicos
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y imagemagick
+          jpg="recursos/CA7ORCE 2.jpg.jpeg"
+          convert "$jpg" -auto-orient -resize '1536x2048>' -strip -quality 88 /tmp/espiral.webp
+          read w h < <(convert "$jpg" -auto-orient -format '%w %h\n' info:)
+          convert "$jpg" -auto-orient -crop "$((506*w/1000))x$((87*h/1000))+$((236*w/1000))+$((829*h/1000))" +repage -resize '600x160>' -colorspace gray -negate -black-threshold '8%' -background white -alpha copy -channel RGB -evaluate set 100% +channel -strip /tmp/logo.png
+          for name in logo.png espiral.webp; do
+            echo "BEGIN_$name"
+            base64 -w 1000 "/tmp/$name"
+            echo "END_$name"
+          done
