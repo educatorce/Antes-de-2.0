@@ -29,8 +29,9 @@ const FRAGS = [
 const finale = { on: false, t: 0 }, FINALE_GLIDE = 3.4, FINALE_HOLD = 3;   // centrado suave de la vista (1,2 s) y avance muy lento y corto (3 s, solapados); luego 3 s de espera
 const narr = (function () {
   const subEl = document.getElementById('sub'),
-        fadeEl = document.getElementById('fade'), againEl = document.getElementById('again'), creditsEl = document.getElementById('credits');
-  creditsEl.querySelector('.roll').addEventListener('animationend', () => { if (fading) againEl.style.display = 'block'; });
+        fadeEl = document.getElementById('fade'), againEl = document.getElementById('again'), creditsEl = document.getElementById('credits'),
+        endActionsEl = document.getElementById('end-actions');
+  creditsEl.querySelector('.roll').addEventListener('animationend', () => { if (fading) endActionsEl.hidden = false; });
   const api = { duck: 1, ending: false, muted: false, done: FRAGS.map(() => false) };
   const NARR_VOL = 0.4;   // volumen de la narración (antes ×0,668)
   const played = FRAGS.map(() => false), queue = [];
@@ -64,7 +65,7 @@ const narr = (function () {
   function startFade() {
     if (fading) return; fading = true; api.ending = true;
     fadeEl.classList.add('on');                       // el jugador sigue pudiendo moverse y mirar mientras se funde a blanco
-    setTimeout(() => {   // con la pantalla ya en blanco empiezan los créditos; al terminar aparece "Volver a empezar"
+    setTimeout(() => {   // con la pantalla en blanco empiezan los créditos y al terminar aparecen las acciones finales
       try { document.exitPointerLock(); } catch (_) {}
       if (!fading) return;
       creditsEl.classList.add('on');
@@ -192,7 +193,7 @@ const narr = (function () {
   };
   api.restart = function () {
     assistKey='';assistTime=0;showAssist('',0,true);
-    againEl.style.display = 'none'; creditsEl.classList.remove('on');
+    endActionsEl.hidden = true; creditsEl.classList.remove('on');
     fadeEl.style.transition = 'opacity 1.2s'; fadeEl.classList.remove('on');
     player.x = 0; player.z = 40; player.y = 0; player.yaw = 0; player.pitch = 0;
     portero.reset();
@@ -210,4 +211,3 @@ const narr = (function () {
   againEl.addEventListener('click', api.restart);
   return api;
 })();
-
