@@ -26,13 +26,25 @@ canvas{touch-action:none}
 #credits.on .roll{animation:roll 46s linear forwards}
 @keyframes roll{to{transform:translateY(calc(-100vh - 100%))}}
 #credits h2{font-size:clamp(34px,7vw,64px);margin:0 0 .5em}
-#credits .song-title{font-weight:700;text-transform:uppercase;letter-spacing:.08em;text-indent:.08em}
+#credits .song-title{color:#80552f;font-weight:700;text-transform:uppercase;letter-spacing:.08em;text-indent:.08em}
 #credits h3{font-size:clamp(12px,1.8vw,15px);font-weight:400;letter-spacing:.3em;text-transform:uppercase;opacity:.6;margin:2.6em 0 .7em;text-indent:.3em}
 #credits p{font-size:clamp(18px,3vw,28px);line-height:1.5;margin:0}
 #credits .gap{height:8vh}
 #end-actions{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 32px);justify-content:center;flex-wrap:wrap;gap:12px}
 #end-actions:not([hidden]){display:flex}
-#end-actions :is(button,a){background:none;border:1px solid #14202b;color:#14202b;border-radius:999px;padding:10px 22px;font:inherit;font-size:15px;line-height:1.25;text-decoration:none;cursor:pointer}
+#end-actions :is(button,a){
+  display:inline-flex;align-items:center;justify-content:center;gap:.5em;box-sizing:border-box;min-height:44px;
+  padding:10px 22px;border:1px solid #947049;border-radius:5px;
+  background:#faf5e9;color:#493322;box-shadow:inset 0 1px 0 #fff9,0 2px 3px #38231530;
+  font:600 16px/1.25 Georgia,"Times New Roman",serif;text-decoration:none;cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,transform .12s;
+}
+#end-actions a{background:linear-gradient(#483324,#302117);color:#fff4de;box-shadow:inset 0 1px 0 #fff2,0 2px 4px #38231545}
+#end-actions a span{color:#edc982}
+@media(hover:hover){#end-actions :is(button,a):hover{border-color:#c39559;box-shadow:0 0 0 1px #c3955966,0 3px 6px #38231530}}
+#end-actions :is(button,a):focus-visible{outline:2px solid #80552f;outline-offset:3px}
+#end-actions :is(button,a):active{transform:translateY(1px);box-shadow:inset 0 1px 2px #38231525}
+@media(prefers-reduced-motion:reduce){#end-actions :is(button,a){transition:none}}
 
 #boot{position:fixed;inset:0;z-index:1000;background:#080808;color:#eee;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;font-family:Georgia,serif;transition:opacity .45s}
 .ca7orce-logo{display:block;width:min(100%,var(--logo-width,270px));height:auto;aspect-ratio:4.45;object-fit:cover;margin:0 auto}
