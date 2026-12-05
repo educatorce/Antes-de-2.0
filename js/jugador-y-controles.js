@@ -2,9 +2,9 @@
 const player = { x: 0, z: 40, y: 0, yaw: 0, pitch: 0, r: 0.2, speed: 4 };
 const keys = {};
 addEventListener('keydown', e => {
-  if (!bootStarted || startEl.style.display !== 'none') return;
+  if (e.repeat || !bootStarted || startEl.style.display !== 'none') return;
   keys[e.code] = true;
-  if (e.code === 'KeyE' && !e.repeat) interact();
+  if (e.code === 'KeyE') interact();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -81,6 +81,20 @@ function hits(x, z) {
 const startEl = document.getElementById('start');
 const promptEl = document.getElementById('prompt');
 let dragging = false;
+
+function resetPlayerInput() {
+  for (const code in keys) delete keys[code];
+  dragging = false;
+  stick.x = 0;
+  stick.y = 0;
+  clearTouch();
+}
+
+addEventListener('blur', resetPlayerInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetPlayerInput();
+});
+
 startEl.addEventListener('click', () => {
   if (!bootFrameReady || !bootAssetsReady) return;
   const first=!bootStarted;
