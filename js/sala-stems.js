@@ -6,6 +6,9 @@ dxor.box = { x0: -8.1, x1: -7.9, z0: ZC - 0.8, z1: ZC + 0.8 };
 // ---- Habitación de los stems (x 4..16, z -46.1..-36.1) ----
 const stems = (function () {
 var OX = 20, OZ = ZC, touch = TOUCH;
+const roomHeight = 4.2;
+const leftWall = -11.83;
+const rightWall = 12;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function hex(c) { return '#' + c.toString(16).padStart(6, '0'); }
 var DEF = [
@@ -47,7 +50,7 @@ var items=DEF.map(function(d,i){
   hit.position.set(d.p[0],1.8,d.p[1]);hit.userData.i=i;annex.add(hit);
   targets.push(mesh,ped,hit);
   acolliders.push({x0:d.p[0]-.8,x1:d.p[0]+.8,z0:d.p[1]-.8,z1:d.p[1]+.8});
-  return {d:d,mesh:mesh,mat:mat,disc:disc,light:light,on:false,k:0,h:0,e:0,raw:0,lo:0,pk:.04,en:0,sl:0,last:-9};
+  return {d:d,mesh:mesh,mat:mat,disc:disc,light:light,on:false,k:0,h:0,e:0,raw:0,rms:0};
 });
 
 /* ---------- Cuadro: aparece en la pared al activar los 4 stems ---------- */
@@ -69,82 +72,319 @@ var painting=(function(){
   };
 })();
 
-/* ---------- Paredes audio-reactivas ---------- */
-var PN=10,PA=[],PB=[],PL=[],pIdx=0,wLast=0;
-for(var q=0;q<PN;q++){PA.push(new THREE.Vector4(0,0,1,0));PB.push(new THREE.Vector4(0,0,0,0));PL.push({t0:0,life:1,vel:0})}
-var wU={uT:{value:0},uE:{value:new THREE.Vector4()},uK:{value:new THREE.Vector4()},uPa:{value:PA},uPb:{value:PB}};
-var wVert='uniform vec3 uMap;varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 l=vec3(-w.x,w.y-('+LAND_Y.toFixed(2)+'),2.*('+ZC.toFixed(2)+')-w.z);vP=vec2(uMap.x+uMap.y*(l.x-('+OX.toFixed(1)+'))+uMap.z*(l.z-('+OZ.toFixed(1)+')),l.y);gl_Position=projectionMatrix*viewMatrix*w;}';
-var wFrag=[
-'precision highp float;',
-'uniform float uT;uniform vec4 uE;uniform vec4 uK;uniform vec4 uPa['+PN+'];uniform vec4 uPb['+PN+'];varying vec2 vP;',
-'const vec3 C0=vec3(1.,.353,.373);const vec3 C1=vec3(.663,.545,1.);const vec3 C2=vec3(1.,.725,.22);const vec3 C3=vec3(.239,.851,.922);',
-'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
-'float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}',
-'float pn(vec2 p,float P){return mix(vn(p),vn(p-vec2(P,0.)),p.x/P);}',
-'float pfbm(vec2 p,float s){vec2 q=p*s;float P=44.*s,a=.5,r=0.;for(int i=0;i<3;i++){r+=a*pn(q,P);q*=2.;P*=2.;a*=.5;q.y+=7.3;}return r;}',
-'void main(){',
-' float T=uT,u=mod(vP.x,44.),v=vP.y,W=6.2831853/44.;vec3 col=vec3(0.);',
-' float ed=uE.x,eb=uE.y,eo=uE.z,ev=uE.w,kd=uK.x,kb=uK.y,ko=uK.z,kv=uK.w;',
-/* bateria: mosaico de rombos que se encienden con los golpes */
-' if(kd>.01){float s=44./72.;float pa=(u+v)/s,pb=(u-v)/s;vec2 id=vec2(floor(pa),floor(pb));vec2 f=vec2(fract(pa),fract(pb));',
-'  float ed2=min(min(f.x,1.-f.x),min(f.y,1.-f.y));float ln=1.-smoothstep(0.,.07,ed2);',
-'  float h=hash(id+floor(T*7.)*vec2(1.7,3.1));float lit=step(1.-ed*.3,h);float h2=hash(id*1.37+floor(T*3.5));float lit2=step(.93,h2)*ed;',
-'  col+=C0*((lit*.38+lit2*.3)*(1.-.5*ln)+ln*(lit*.7+.05))*kd*(.35+.65*ed);}',
-/* bajo: manchas que respiran y avanzan por la pared */
-' if(kb>.01){float n=pfbm(vec2(mod(u+T*.22,44.),v+T*.05),.27);float th=.67-.24*eb;float m=smoothstep(th,th+.09,n);',
-'  float rim=1.-smoothstep(0.,.05,abs(n-(th+.09)));col+=C1*(m*.16+rim*.5)*kb*(.25+.75*eb);}',
-/* otros: curvas de nivel de color que recorren las paredes */
-' if(ko>.01){float n=pfbm(vec2(mod(u-T*.35,44.),v-T*.03),.2);float l=abs(fract(n*7.)-.5);float w=.02+.035*eo;float ln=1.-smoothstep(w,w+.03,l);',
-'  float win=.2+.8*pow(.5+.5*sin(u*W*3.-T*.7),2.);col+=C2*ln*win*ko*(.2+.55*eo);}',
-/* voz: cintas onduladas que viajan */
-' if(kv>.01){for(int i=0;i<3;i++){float fi=float(i);float y=1.0+fi*1.0+.2*sin(T*.5+fi);float a=.12+.5*ev;',
-'   float y1=y+a*sin(u*W*(7.+3.*fi)-T*(1.6+.7*fi)+fi*2.)+.09*sin(u*W*29.+T*2.3);float d=abs(v-y1);',
-'   col+=C3*((1.-smoothstep(0.,.035,d))*.9+exp(-d*8.)*.35)*kv*(.2+.9*ev);}}',
-/* golpes: formas que nacen en cada ataque */
-' for(int i=0;i<'+PN+';i++){vec4 a=uPa[i],b=uPb[i];float age=a.z;if(age>=1.)continue;',
-'  vec2 d=vec2(mod(u-a.x+22.,44.)-22.,v-a.y);float R=b.z*(1.-pow(1.-age,2.5));float fd=pow(1.-age,1.5)*b.x;float ty=a.w;',
-'  if(ty<.5){float r=max(abs(d.x),abs(d.y));float w=.035+.05*(1.-age);',
-'   col+=C0*((1.-smoothstep(w*.5,w,abs(r-R)))+.5*(1.-smoothstep(w*.5,w,abs(r-R*.62))))*fd*1.5;}',
-'  else if(ty<1.5){float r=length(d)+(vn(d*2.1+b.y)-.5)*R*.7;float m=smoothstep(R,R*.5,r);float rim=1.-smoothstep(0.,.05+.06*R,abs(r-R*.85));',
-'   col+=C1*(m*.5+rim*.9)*fd*step(.001,R);}',
-'  else if(ty<2.5){float an=atan(d.y,d.x);float a01=(an+3.14159)/6.28318;float p=clamp(age*2.4,0.,1.);float mk=smoothstep(p,p-.04,a01);',
-'   float rc=R*(.55+.4*cos(b.y*an+b.w));float ln=1.-smoothstep(.012,.05,abs(length(d)-rc));float hd=exp(-abs(a01-p)*40.)*step(p,.99);',
-'   col+=C2*(ln*mk+ln*hd*1.5)*fd*1.7;}',
-'  else{float r=length(d);float an=atan(d.y,d.x);float rw=R*(1.+.06*sin(an*6.+uT*4.));',
-'   col+=C3*((1.-smoothstep(.015,.055,abs(r-rw)))+.6*(1.-smoothstep(.015,.055,abs(r-rw*.7)))+.35*(1.-smoothstep(.015,.055,abs(r-rw*.4))))*fd*1.3;}',
-' }',
-' col=1.-exp(-col*.85);gl_FragColor=vec4(col,1.);}'
-].join('\n');
-var wMats=[];
-function ov(w,h,x,y,z,ry,off,ax,az){
-  var m=new THREE.ShaderMaterial({uniforms:Object.assign({uMap:{value:new THREE.Vector3(off,ax,az)}},wU),vertexShader:wVert,fragmentShader:wFrag,
-    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  var mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);mesh.position.set(OX+x,y,OZ+z);mesh.rotation.set(0,ry||0,0);mesh.translateZ(.012);mesh.renderOrder=5;annex.add(mesh);wMats.push(m);
+/* ---------- Proyecciones de la sala ---------- */
+const pulseCount = 10;
+const pulses = Array.from({length:pulseCount}, () => new THREE.Vector4(0,0,1,0));
+const accents = Array.from({length:pulseCount}, () => new THREE.Vector4());
+const pulseTimes = Array.from({length:pulseCount}, () => ({start:-Infinity, life:1}));
+let pulseIndex = 0;
+let lastVisualTime;
+const drumOrigin = 12 + (DEF[0].p[0] - OX);
+const bassOrigin = 78 - (DEF[1].p[1] - OZ);
+const voiceZ = DEF[3].p[1] - OZ;
+const voiceStart = 1.25;
+const voiceRise = roomHeight - voiceStart;
+const voiceAcross = rightWall - leftWall;
+const voiceDistance = voiceRise + voiceAcross + roomHeight - .65;
+const drum = {envelope:0, quiet:0, waiting:true, last:-Infinity};
+const bass = {level:0, rise:0, retreat:0, releaseLevel:0, releaseRise:0};
+const voice = {length:0, opacity:0, energy:0, last:-Infinity};
+let otherPeak = .04;
+let otherEnvelope = 0;
+let otherBaseline = 0;
+let lastOther = -Infinity;
+
+const roomUniforms = {
+  uT:{value:0}, uRoom:{value:0}, uK:{value:new THREE.Vector4()},
+  uDrum:{value:new THREE.Vector2()}, uBass:{value:new THREE.Vector4()},
+  uVoice:{value:new THREE.Vector3()}, uOther:{value:0},
+  uPa:{value:pulses}, uPb:{value:accents}
+};
+const roomVertex = `
+uniform vec3 uWallMap;
+uniform vec3 uVoiceMap;
+uniform vec3 uRoomOrigin;
+uniform float uVoiceZ;
+varying vec2 vWall;
+varying vec2 vRibbon;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.);
+  // El anexo está elevado y girado 180 grados respecto de la escena.
+  vec3 local = vec3(-world.x, world.y, -world.z) - uRoomOrigin;
+  vWall = vec2(dot(uWallMap, vec3(1., local.xz)), local.y);
+  vRibbon = vec2(dot(uVoiceMap, vec3(1., local.xy)), local.z - uVoiceZ);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+const roomFragment = `
+uniform float uT, uRoom, uSurface, uOther;
+uniform vec4 uK, uBass;
+uniform vec3 uVoice;
+uniform vec2 uDrum;
+uniform vec4 uPa[${pulseCount}], uPb[${pulseCount}];
+varying vec2 vWall;
+varying vec2 vRibbon;
+const vec3 RED = vec3(1., .353, .373);
+const vec3 VIOLET = vec3(.663, .545, 1.);
+const vec3 GOLD = vec3(1., .725, .22);
+const vec3 CYAN = vec3(.239, .851, .922);
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
-// perímetro 88 m (el patrón se repite cada 44): fondo 0-24, derecha 24-44, frente 44-68, izquierda 68-88 (continuo en las esquinas)
-ov(24,4.2,0,2.1,-10,0,12,1,0);
-ov(9.2,4.2,12,2.1,-5.4,-Math.PI/2,34,0,1);ov(9.2,4.2,12,2.1,5.4,-Math.PI/2,34,0,1);ov(1.6,1.8,12,3.3,0,-Math.PI/2,34,0,1);
-ov(24,4.2,0,2.1,10,Math.PI,56,-1,0);
-ov(9.2,4.2,-11.83,2.1,-5.4,Math.PI/2,78,0,-1);ov(9.2,4.2,-11.83,2.1,5.4,Math.PI/2,78,0,-1);ov(1.6,1.8,-11.83,3.3,0,Math.PI/2,78,0,-1);
-var COOL=[.16,.4,.3,.45],LIFE=[1.5,3.2,2.6,2.3],SIZE=[1.5,2.6,1.4,1.8];
-function spawn(i,s,t){
-  pIdx=(pIdx+1)%PN;var a=PA[pIdx],b=PB[pIdx],p=PL[pIdx];
-  a.set(Math.random()*44,.8+Math.random()*2.7,0,i);
-  b.set(.45+.55*s,3+Math.floor(Math.random()*4),SIZE[i]*(.7+.6*Math.random())*(.8+.4*s),Math.random()*6.28);
-  p.t0=t;p.life=LIFE[i];p.vel=i===0?0:(Math.random()-.5)*(i===1?.5:1.4);
+float noiseAt(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+             mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
 }
-function wallFx(t,inK){
-  var dt=Math.min(.1,Math.max(0,t-wLast));wLast=t;var tot=0;
-  items.forEach(function(it,i){
-    var x=i<2?it.lo:it.raw;
-    it.pk=Math.max(it.pk*.998,x,.04);var xn=x/it.pk;
-    it.en+=(xn-it.en)*(xn>it.en?.55:.1);it.sl+=(xn-it.sl)*.05;
-    if(it.on&&it.k>.5&&xn>.45&&xn>it.sl*1.3+.1&&t-it.last>COOL[i]){it.last=t;spawn(i,xn,t)}
-    wU.uE.value.setComponent(i,it.en);wU.uK.value.setComponent(i,it.k*inK);tot+=it.k;
+float wallNoise(vec2 p, float scale) {
+  vec2 q = p * scale;
+  float period = 44. * scale, amp = .5, result = 0.;
+  for (int i = 0; i < 3; i++) {
+    result += amp * mix(noiseAt(q), noiseAt(q - vec2(period, 0.)), q.x / period);
+    q *= 2.;
+    period *= 2.;
+    amp *= .5;
+    q.y += 7.3;
+  }
+  return result;
+}
+float wallDistance(float from, float to, float period) {
+  return mod(from - to + period * .5, period) - period * .5;
+}
+float ribbon() {
+  float along = vRibbon.x;
+  if (uSurface < .5 || uVoice.x < .01 || uVoice.y < .005 ||
+      along < 0. || along > uVoice.x + .3 || abs(vRibbon.y) > 2.) return 0.;
+  float center = (.18 + .38 * uVoice.z) * sin(along * 1.45 - uT * 4.)
+                 + .11 * sin(along * 3.2 + uT * 2.);
+  float width = .042 + .07 * uVoice.z;
+  float d = abs(vRibbon.y - center);
+  float head = 1. - smoothstep(uVoice.x - .22, uVoice.x + .22, along);
+  return (1. - smoothstep(width * .45, width, d) + .52 * exp(-d * 5.5))
+         * head * smoothstep(0., .4, along) * uVoice.y;
+}
+
+void main() {
+  float vocal = ribbon();
+  vec3 col = CYAN * vocal;
+  // El techo recibe la misma cinta y usa la misma distancia de recorrido.
+  if (uSurface > 1.5) {
+    gl_FragColor = vec4(1. - exp(-col * .85), uRoom);
+    return;
+  }
+
+  float u = vWall.x, y = vWall.y;
+  float drumLight = 0., drumBend = 0., otherHit = 0.;
+  if (uK.x > .005 && uDrum.y > .005) {
+    float outline = abs(abs(wallDistance(u, uDrum.x, 88.)) + abs(y - 1.7) - 1.55);
+    drumLight += (1. - smoothstep(.024, .085, outline)) * .15 * uDrum.y;
+  }
+  for (int i = 0; i < ${pulseCount}; i++) {
+    vec4 a = uPa[i], b = uPb[i];
+    if (a.z >= 1.) continue;
+
+    if (a.w < .5 && uK.x > .005) {
+      vec2 d = vec2(wallDistance(u, a.x, 88.), y - a.y);
+      float distance = length(d * vec2(1., 1.35));
+      float front = mix(.1, b.z, 1. - pow(1. - a.z, 1.6));
+      if (abs(distance - front) < 1.65) {
+        float wave = 1. - smoothstep(.11, .52 + .86 * b.x, abs(distance - front));
+        drumBend += wave * (1. - a.z) * b.x;
+        vec2 tile = vec2(d.x + d.y, d.x - d.y) / .62;
+        vec2 diamond = abs(fract(tile + .5) - .5);
+        float fill = 1. - smoothstep(.38, .49, max(diamond.x, diamond.y));
+        drumLight += wave * fill * (.3 + b.x) * (1. - a.z);
+      }
+      if (b.y > .5) {
+        float size = mix(.45, 2.6, smoothstep(0., .5, a.z));
+        float edge = abs(abs(d.x) + abs(d.y) - size);
+        drumLight += (1. - smoothstep(.03, .12, edge)) * pow(1. - a.z, 2.) * 1.35;
+      }
+    } else if (a.w > .5 && uK.z > .005) {
+      vec2 d = vec2(wallDistance(u, a.x, 44.), y - a.y);
+      float angle = atan(d.y, d.x);
+      float radius = b.z * (1. - pow(1. - a.z, 2.5));
+      radius *= .55 + .4 * cos(b.y * angle + b.w);
+      float edge = 1. - smoothstep(.012, .05, abs(length(d) - radius));
+      float draw = 1. - smoothstep(a.z * 2.4, a.z * 2.4 + .04, (angle + 3.14159) / 6.28318);
+      otherHit += edge * draw * pow(1. - a.z, 1.5) * b.x * 1.6;
+    }
+  }
+  col += RED * drumLight * uK.x;
+
+  if (uK.y > .005) {
+    float level = uBass.x, rise = uBass.y, retreat = uBass.z;
+    float horizontal = wallDistance(u, uBass.w, 88.);
+    float gather = 1. - smoothstep(0., mix(45., .32, retreat), abs(horizontal));
+    float height = mix(.26 + rise * (2.3 + .55 * level), .14, retreat);
+    float reach = 1. - smoothstep(height * .26, height + .18, y);
+    float bend = min(drumBend, 1.) * uK.x * (1. - retreat);
+    float sampleU = mod(u + uT * .42 + bend * .85, 44.);
+    float n = wallNoise(vec2(sampleU, (y + bend * .45) / max(.32, height)), .32);
+    float threshold = .64 - level * .23;
+    float fill = smoothstep(threshold, threshold + .085, n);
+    float rim = 1. - smoothstep(0., .047, abs(n - threshold - .06));
+    col += VIOLET * (fill * .42 + rim * .82) * reach
+           * mix(1., gather, retreat) * level * uK.y;
+  }
+
+  if (uK.z > .005) {
+    float n = wallNoise(vec2(mod(u - uT * .35, 44.), y - uT * .03), .2);
+    float d = abs(fract(n * 7.) - .5);
+    float width = .02 + .035 * uOther;
+    float line = 1. - smoothstep(width, width + .03, d);
+    float window = .24 + .76 * pow(.5 + .5 * sin(u * .4284 - uT * .7), 2.);
+    float spaceForVoice = 1. - .92 * smoothstep(.035, .32, vocal);
+    col += GOLD * (line * window * (.24 + .58 * uOther) + otherHit) * spaceForVoice * uK.z;
+  }
+  gl_FragColor = vec4(1. - exp(-col * .85), uRoom);
+}`;
+
+const projections = [];
+const roomOrigin = new THREE.Vector3(OX, LAND_Y, -OZ);
+function projection(w,h,x,y,z,ry,map,surface=0,route=[0,0,0]) {
+  const material = new THREE.ShaderMaterial({
+    uniforms:{...roomUniforms, uWallMap:{value:new THREE.Vector3(...map)},
+      uVoiceMap:{value:new THREE.Vector3(...route)}, uVoiceZ:{value:voiceZ},
+      uSurface:{value:surface}, uRoomOrigin:{value:roomOrigin}},
+    vertexShader:roomVertex, fragmentShader:roomFragment,
+    transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
   });
-  for(var j=0;j<PN;j++){var p=PL[j],age=(t-p.t0)/p.life;PA[j].z=age>=1?1:age;if(age<1)PA[j].x=(PA[j].x+p.vel*dt+44)%44}
-  wU.uT.value=t;
-  var vis=tot*inK>.02;for(var m=0;m<wMats.length;m++)wMats[m].visible=vis;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);
+  mesh.position.set(OX+x,y,OZ+z);
+  mesh.rotation.set(surface === 2 ? Math.PI/2 : 0,ry,0);
+  mesh.translateZ(.012);
+  mesh.renderOrder = 5;
+  mesh.visible = false;
+  annex.add(mesh);
+  projections.push(mesh);
+  return mesh;
+}
+
+// Perímetro continuo de 88 m. Las dos paredes laterales conservan los huecos de las puertas.
+projection(24,roomHeight,0,2.1,-10,0,[12,1,0]);
+projection(24,roomHeight,0,2.1,10,Math.PI,[56,-1,0]);
+for (const [x, rotation, map, route] of [
+  [rightWall,-Math.PI/2,[34,0,1],[-voiceStart,0,1]],
+  [leftWall,Math.PI/2,[78,0,-1],[voiceRise+voiceAcross+roomHeight,0,-1]]
+]) {
+  projection(9.2,roomHeight,x,2.1,-5.4,rotation,map,1,route);
+  projection(9.2,roomHeight,x,2.1,5.4,rotation,map,1,route);
+  projection(1.6,1.8,x,3.3,0,rotation,map,1,route);
+}
+const ceiling = projection(24,20,0,roomHeight,0,0,[0,0,0],2,[voiceRise+rightWall,-1,0]);
+
+// Al apagar el bajo, el último rastro conecta la pared con el octaedro.
+const bassZ = DEF[1].p[1];
+const bassReturnPath = new THREE.QuadraticBezierCurve3(
+  new THREE.Vector3(OX+leftWall+.04,.14,bassZ),
+  new THREE.Vector3(OX+leftWall+2,.12,bassZ),
+  new THREE.Vector3(DEF[1].p[0],1.8,bassZ)
+);
+const bassReturn = new THREE.Mesh(new THREE.TubeGeometry(bassReturnPath,24,.065,6,false),
+  new THREE.ShaderMaterial({
+    uniforms:{uTravel:{value:0},uStrength:{value:0}},
+    vertexShader:`varying float vAlong;
+      void main(){vAlong=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float uTravel,uStrength;varying float vAlong;
+      void main(){
+        float trail=smoothstep(uTravel-.4,uTravel-.12,vAlong)*(1.-smoothstep(uTravel-.04,uTravel+.025,vAlong));
+        gl_FragColor=vec4(.663,.545,1.,trail*uStrength);
+      }`,
+    transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
+  })
+);
+bassReturn.visible = false;
+annex.add(bassReturn);
+
+function approach(value, target, dt, seconds) {
+  return value + (target - value) * (1 - Math.exp(-dt / seconds));
+}
+function pulse(t, life, x, y, type, strength, accent, radius, phase=0) {
+  pulses[pulseIndex].set(x,y,0,type);
+  accents[pulseIndex].set(strength,accent,radius,phase);
+  pulseTimes[pulseIndex].start = t;
+  pulseTimes[pulseIndex].life = life;
+  pulseIndex = (pulseIndex + 1) % pulseCount;
+}
+function updateDrums(t, dt, item) {
+  if (!item.on) {
+    drum.envelope = drum.quiet = 0;
+    drum.waiting = true;
+    drum.last = -Infinity;
+    return;
+  }
+  const level = clamp(item.rms / .14,0,1);
+  drum.quiet = item.rms < .006 ? drum.quiet + dt : 0;
+  if (drum.quiet > .8) drum.waiting = true;
+  if (level > drum.envelope * 1.18 + .055 && t - drum.last >= .13) {
+    const strong = clamp((level - .07) / .72,0,1);
+    const radius = .95 + 12 * strong * strong;
+    pulse(t,.43 + strong*.54,drumOrigin,1.7,0,.24+.76*strong,Number(drum.waiting),radius);
+    drum.last = t;
+    drum.waiting = false;
+  }
+  drum.envelope = approach(drum.envelope,level,dt,.085);
+}
+function updateBass(dt, item) {
+  if (item.on) {
+    const target = clamp((item.rms - .004) / .047,0,1);
+    bass.level = approach(bass.level,target,dt,target > bass.level ? .055 : .24);
+    const hold = clamp((item.rms - .008) / .016,0,1);
+    bass.rise = approach(bass.rise,hold,dt,hold > bass.rise ? .65 : .43);
+    bass.retreat = 0;
+  } else {
+    bass.retreat = Math.min(1,bass.retreat+dt/.72);
+    bass.level = bass.releaseLevel * (1 - bass.retreat);
+    bass.rise = bass.releaseRise * (1 - bass.retreat);
+  }
+}
+function updateVoice(t, dt, item) {
+  const syllable = item.on && item.rms > .009;
+  if (syllable) voice.last = t;
+  const phrase = item.on && t - voice.last < .24;
+  voice.energy = approach(voice.energy,clamp(item.rms/.065,0,1),dt,.085);
+  const step = phrase ? (10 + 5*voice.energy)*dt : -(item.on ? 18 : 47)*dt;
+  voice.length = clamp(voice.length+step,0,voiceDistance);
+  const targetOpacity = phrase ? .62 + voice.energy*.38 : 0;
+  voice.opacity = approach(voice.opacity,targetOpacity,dt,
+    phrase ? .08 : item.on ? .45 : Math.max(.12,voice.length/53));
+}
+function wallFx(t,inK) {
+  const dt = clamp(t - (lastVisualTime ?? t),0,.1);
+  lastVisualTime = t;
+  const [drums,low,other,vocals] = items;
+  updateDrums(t,dt,drums);
+  updateBass(dt,low);
+  updateVoice(t,dt,vocals);
+
+  otherPeak = Math.max(otherPeak*Math.exp(-dt*.12),other.raw,.04);
+  const otherLevel = other.raw/otherPeak;
+  otherEnvelope = approach(otherEnvelope,otherLevel,dt,otherLevel>otherEnvelope?.055:.16);
+  otherBaseline = approach(otherBaseline,otherLevel,dt,.29);
+  if (other.on && otherLevel > otherBaseline*1.3+.1 && otherLevel > .45 && t-lastOther > .3) {
+    pulse(t,2.6,Math.random()*44,.8+Math.random()*2.7,1,otherLevel,3+Math.random()*3,1.4,Math.random()*6.28);
+    lastOther = t;
+  }
+  pulses.forEach((shape,i) => {
+    const {start,life} = pulseTimes[i];
+    shape.z = clamp((t-start)/life,0,1);
+  });
+  roomUniforms.uT.value = t;
+  roomUniforms.uRoom.value = inK;
+  const bassVis = low.on ? low.k : 1 - bass.retreat;
+  roomUniforms.uK.value.set(drums.k,bassVis,other.k,vocals.k);
+  roomUniforms.uDrum.value.set(drumOrigin,Number(drum.waiting));
+  roomUniforms.uBass.value.set(bass.level,bass.rise,bass.retreat,bassOrigin);
+  roomUniforms.uVoice.value.set(voice.length,voice.opacity,voice.energy);
+  roomUniforms.uOther.value = otherEnvelope;
+  const lit = inK > .005 && (drums.k+bass.level+other.k+voice.opacity) > .02;
+  projections.forEach(mesh => { mesh.visible = lit; });
+  ceiling.visible = lit && voice.length + .22 > voiceRise && voice.opacity > .005;
+  bassReturn.visible = inK > .005 && !low.on && bass.retreat > .28 && bass.retreat < 1 && bass.releaseLevel > .02;
+  bassReturn.material.uniforms.uTravel.value = (bass.retreat-.28)*1.8;
+  bassReturn.material.uniforms.uStrength.value = inK*bass.releaseLevel*Math.min(1,(1-bass.retreat)*5);
 }
 
 /* ---------- Audio ---------- */
@@ -186,17 +426,20 @@ function startAll(){
   nodes=buffers.map(function(buf){
     var s=ctx.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=0;s.loopEnd=dur;
     var g=ctx.createGain();g.gain.value=0;
-    var an=ctx.createAnalyser();an.fftSize=256;
+    var an=ctx.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.45;
     s.connect(g);g.connect(an);an.connect(master);s.start(t0);
-    return {gain:g,an:an,data:new Uint8Array(an.frequencyBinCount)};
+    return {gain:g,an:an,data:new Uint8Array(an.frequencyBinCount),wave:new Float32Array(an.fftSize)};
   });
 }
 function toggle(i){
-  if(i<0||!stemsReady)return;
-  if(silent){items[i].on=!items[i].on;return}   // sin audio: solo cambia el estado
+  const it = items[i];
+  if(!it||!stemsReady)return;
+  if(i===1&&it.on){bass.releaseLevel=bass.level;bass.releaseRise=bass.rise;}
+  if(i===vocalIndex&&it.on)voice.last=-Infinity;
+  if(silent){it.on=!it.on;return}   // sin audio: solo cambia el estado
   if(!audioOn){startAll();audioOn=true}
   if(ctx.state!=='running')ctx.resume();
-  var it=items[i];it.on=!it.on;
+  it.on=!it.on;
   var gp=nodes[i].gain.gain,now=ctx.currentTime;gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now);gp.linearRampToValueAtTime(it.on?0.6:0,now+.06);
 }
 
@@ -220,6 +463,29 @@ function prompt(){
   const action = item.on ? 'Desactivar' : 'Activar';
   return (touch ? '' : '<b>E</b> · ') + action + ' ' + item.d.label;
 }
+function readStem(item, i, t) {
+  item.raw = item.rms = 0;
+  if (!item.on) return;
+  if (silent) {
+    // Conserva frases, acentos y pausas incluso cuando no se cargan los audios.
+    const beat = t % .48;
+    const phrase = t % 6;
+    const drumHit = t % 4 < 3 ? Math.exp(-beat*32) * (.055 + .1*(1+Math.cos(t*3.3))*.5) : 0;
+    const simulated = [drumHit,.026+.023*Math.sin(t*3.1),.04+.018*Math.sin(t*3.8),
+      phrase < 3.1 ? .035+.026*Math.sin(t*13) : phrase > 4.5 && phrase < 4.7 ? .035 : 0];
+    item.rms = simulated[i];
+    item.raw = Math.min(.45,item.rms*4);
+  } else if (audioOn && nodes[i]) {
+    const {an,data,wave} = nodes[i];
+    an.getByteFrequencyData(data);
+    an.getFloatTimeDomainData(wave);
+    let spectrum = 0, power = 0;
+    for (const bin of data) spectrum += bin;
+    for (const sample of wave) power += sample*sample;
+    item.raw = spectrum / (data.length*255);
+    item.rms = Math.sqrt(power/wave.length);
+  }
+}
 function update(t){
   const vx = -player.x;
   const [, , minZ, maxZ] = ROOMS.r4;
@@ -230,11 +496,8 @@ function update(t){
   ambL.intensity=.35*inK;lampL.intensity=.8*inK;
   if(master)master.gain.value=aud*narr.duck;
   items.forEach(function(it,i){
-    var e=0,lo=0;
-    if(silent&&it.on){e=.22+.12*Math.sin(t*5+i*1.7)*Math.sin(t*2.3+i);lo=e*.8}   // sin audio: pulso simulado para que las luces y paredes reaccionen
-    else if(audioOn&&it.on&&nodes[i]){var n=nodes[i];n.an.getByteFrequencyData(n.data);var s=0;for(var k=0;k<n.data.length;k++)s+=n.data[k];e=s/n.data.length/255;var l6=0;for(k=0;k<6;k++)l6+=n.data[k];lo=l6/1530}
-    it.raw=e;it.lo=lo;
-    it.e+=(e-it.e)*.25;it.k+=((it.on?1:0)-it.k)*.12;it.h+=((aim===i?1:0)-it.h)*.15;
+    readStem(it,i,t);
+    it.e+=(it.raw-it.e)*.25;it.k+=((it.on?1:0)-it.k)*.12;it.h+=((aim===i?1:0)-it.h)*.15;
     it.mat.emissiveIntensity=.05+it.k*(.7+it.e*2.2)+it.h*.25;
     it.light.intensity=inK*it.k*(2.2+it.e*8);
     it.disc.material.opacity=.2+it.k*.7;
@@ -247,7 +510,20 @@ function update(t){
 }
 function reset(){   // al reiniciar: apaga todos los stems (y silencia su audio)
   painting.reset();
+  drum.envelope = drum.quiet = 0;
+  drum.waiting = true;
+  drum.last = -Infinity;
+  bass.level = bass.rise = bass.releaseLevel = bass.releaseRise = 0;
+  bass.retreat = 1;
+  voice.length = voice.opacity = voice.energy = 0;
+  voice.last = lastOther = -Infinity;
+  otherPeak = .04;
+  otherEnvelope = otherBaseline = 0;
+  pulseTimes.forEach(p => { p.start = -Infinity; });
+  projections.forEach(mesh => { mesh.visible = false; });
+  bassReturn.visible = false;
   items.forEach(function(it,i){
+    it.k = it.e = it.raw = it.rms = 0;
     if(!it.on)return;it.on=false;
     if(ctx&&nodes&&nodes[i]){var gp=nodes[i].gain.gain,now=ctx.currentTime;gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now);gp.linearRampToValueAtTime(0,now+.06)}
   });
