@@ -9,10 +9,10 @@ var OX = 20, OZ = ZC, touch = TOUCH;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function hex(c) { return '#' + c.toString(16).padStart(6, '0'); }
 var DEF = [
- {id:'drums',name:'Batería',color:0xff5a5f,p:[OX-7.2,OZ-3.8],geo:function(){return new THREE.BoxGeometry(1.1,1.1,1.1)}},
- {id:'bass',name:'Bajo',color:0xa98bff,p:[OX+7.2,OZ-3.8],geo:function(){return new THREE.OctahedronGeometry(.8)}},
- {id:'other',name:'Otros',color:0xffb938,p:[OX-7.2,OZ+3.8],geo:function(){return new THREE.TorusKnotGeometry(.5,.18,100,14)}},
- {id:'vocals',name:'Voz',color:0x3dd9eb,p:[OX+7.2,OZ+3.8],geo:function(){return new THREE.IcosahedronGeometry(.75,1)}}
+ {id:'drums',label:'la Batería',color:0xff5a5f,p:[OX-7.2,OZ-3.8],geo:function(){return new THREE.BoxGeometry(1.1,1.1,1.1)}},
+ {id:'bass',label:'el Bajo',color:0xa98bff,p:[OX-7.2,OZ+3.8],geo:function(){return new THREE.OctahedronGeometry(.8)}},
+ {id:'other',label:'Guitarras/Teclas',color:0xffb938,p:[OX+7.2,OZ-3.8],geo:function(){return new THREE.TorusKnotGeometry(.5,.18,100,14)}},
+ {id:'vocals',label:'la Voz',color:0x3dd9eb,p:[OX+7.2,OZ+3.8],geo:function(){return new THREE.IcosahedronGeometry(.75,1)}}
 ];
 function planks(){
   var c=document.createElement('canvas');c.width=c.height=512;var g=c.getContext('2d');
@@ -216,7 +216,9 @@ function pick(cx,cy){
 function prompt(){
   var i=nearest();if(i<0)return '';
   if(!stemsReady)return 'Cargando…';
-  return (touch?'Toca para ':'Presiona <b>E</b> para ')+(items[i].on?'apagar':'encender');
+  const item = items[i];
+  const action = item.on ? 'Desactivar' : 'Activar';
+  return (touch ? '' : '<b>E</b> · ') + action + ' ' + item.d.label;
 }
 function update(t){
   const vx = -player.x;
