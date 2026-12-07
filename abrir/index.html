@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abrir Antes De en el navegador</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#000;color:#f2f2f2;font:1rem/1.5 Georgia,serif}
+main{box-sizing:border-box;width:min(100%,29rem);padding:2rem;text-align:center}
+h1{margin:0;color:#9dbdc4;font-size:clamp(2.5rem,10vw,4rem);line-height:1.1}
+p{margin:1.25rem 0}
+a{color:inherit;text-underline-offset:.2em}
+.open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 1.25rem;border-radius:2px;background:#e3bd81;color:#251c12;text-decoration:none}
+.open[hidden]{display:none}
+a:focus-visible,summary:focus-visible{outline:2px solid #e3bd81;outline-offset:4px}
+details{margin-top:1.5rem;color:#d2d2d2;text-align:left}
+summary{cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Antes De</h1>
+<p>Abrí la experiencia en tu navegador para grabar audio con el filtro.</p>
+<a class="open" id="open-browser" href="https://educatorce.github.io/Antes-de-2.0/">Abrir en el navegador ↗</a>
+<details id="browser-help">
+<summary>Cómo salir del navegador de Instagram</summary>
+<p>Tocá <strong>⋯</strong> en Instagram y elegí <strong>Abrir en navegador externo</strong>. Si la opción no aparece, copiá el <a id="destination" href="https://educatorce.github.io/Antes-de-2.0/">enlace de Antes De</a> y pegalo en Safari o Chrome.</p>
+</details>
+</main>
+<script>
+const openBrowser = document.getElementById('open-browser');
+const help = document.getElementById('browser-help');
+const destination = document.getElementById('destination').href;
+const agent = navigator.userAgent;
+const instagram = /Instagram/i.test(agent);
+
+if (instagram) {
+  help.open = true;
+  if (/Android/i.test(agent)) {
+    const url = new URL(destination);
+    openBrowser.href = 'intent://' + url.host + url.pathname +
+      '#Intent;scheme=https;action=android.intent.action.VIEW;package=com.android.chrome;end';
+  } else if (/iPhone|iPad|iPod/i.test(agent)) {
+    openBrowser.href = 'instagram://extbrowser/?url=' + encodeURIComponent(destination);
+  } else {
+    openBrowser.hidden = true;
+  }
+} else {
+  window.location.replace(destination);
+}
+</script>
+</body>
+</html>
