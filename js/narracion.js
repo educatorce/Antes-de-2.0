@@ -25,7 +25,7 @@ const FRAGS = [
     'Aquel que tan desesperadamente pide ver una porción de la totalidad.',
     'Justo antes de...'] }
 ];
-// Final: al llegar al ojo de la cerradura se congela el control; la cámara gira hacia el ojo y se desliza por el hueco hasta que el logo y el fondo oscuro llenan la pantalla (ya sin borde de la cerradura). 3 s después empieza el fundido a blanco -> créditos.
+// Final: al llegar al ojo de la cerradura se congela el control; la cámara gira hacia el ojo y se desliza por el hueco hasta que el logo y el fondo oscuro llenan la pantalla (ya sin borde de la cerradura). 3 s después empieza el fundido a negro -> créditos.
 const finale = { on: false, t: 0 }, FINALE_GLIDE = 3.4, FINALE_HOLD = 3;   // centrado suave de la vista (1,2 s) y avance muy lento y corto (3 s, solapados); luego 3 s de espera
 const narr = (function () {
   const subEl = document.getElementById('sub'),
@@ -64,8 +64,8 @@ const narr = (function () {
   }
   function startFade() {
     if (fading) return; fading = true; api.ending = true;
-    fadeEl.classList.add('on');                       // el jugador sigue pudiendo moverse y mirar mientras se funde a blanco
-    setTimeout(() => {   // con la pantalla en blanco empiezan los créditos y al terminar aparecen las acciones finales
+    fadeEl.classList.add('on');                       // el jugador sigue pudiendo moverse y mirar mientras se funde a negro
+    setTimeout(() => {   // con la pantalla en negro empiezan los créditos y al terminar aparecen las acciones finales
       try { document.exitPointerLock(); } catch (_) {}
       if (!fading) return;
       creditsEl.classList.add('on');
@@ -167,7 +167,7 @@ const narr = (function () {
     if (busy || !queue.length) return;
     busy = true;
     const i = queue.shift();
-    run(i, () => { api.done[i] = true; narrTimer(() => { busy = false; }, 1200); });   // el fundido a blanco ya no depende de que termine la voz: ocurre al llegar al ojo de la cerradura (ver api.update)
+    run(i, () => { api.done[i] = true; narrTimer(() => { busy = false; }, 1200); });   // el fundido a negro ya no depende de que termine la voz: ocurre al llegar al ojo de la cerradura (ver api.update)
   }
 
   api.update = function (dt) {
@@ -178,7 +178,7 @@ const narr = (function () {
       if (qx > z[0] && qx < z[1] && qz > z[2] && qz < z[3]) { played[i] = true; queue.push(i); }
     }
     if (!finale.on && !fading && api.done[FRAGS.length - 1] && -player.x >= X_W - 0.45) { finale.on = true; finale.t = 0; }   // llegó al ojo de la cerradura (y terminó la voz): congela el control
-    if (finale.on) { finale.t += dt; if (!fading && finale.t >= FINALE_GLIDE + FINALE_HOLD) startFade(); }   // fundido a blanco 3 s después de que el logo llena la pantalla
+    if (finale.on) { finale.t += dt; if (!fading && finale.t >= FINALE_GLIDE + FINALE_HOLD) startFade(); }   // fundido a negro 3 s después de que el logo llena la pantalla
     if (curSync) curSync();
     next();
     api.duck += ((busy && !api.muted ? 0.3 : 1) - api.duck) * Math.min(1, dt * 3);   // la música baja mientras habla la voz

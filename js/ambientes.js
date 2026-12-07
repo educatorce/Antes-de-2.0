@@ -42,7 +42,7 @@ const corrAmb = (function () {
     if (z < Z_IN && ((dT && !doorWas) || passed)) doorOpened = true;   // el fade out empieza en el momento de abrirla
     doorWas = dT;   // al cruzar la puerta (o al reiniciar) se arma / desarma
     const gateCor = inCor ? cl((Z_IN - z) / Z_IN_LEN, 0, 1) * cl((z - (Z_OUT - Z_OUT_LEN)) / Z_OUT_LEN, 0, 1) : 0;
-    const gate = narr.ending ? 0 : passed ? 1 : gateCor;   // tras la puerta sigue sonando en toda la sala de la espiral, stems y cerradura; solo se apaga con el final (fundido a blanco)
+    const gate = narr.ending ? 0 : passed ? 1 : gateCor;   // tras la puerta sigue sonando en toda la sala de la espiral, stems y cerradura; solo se apaga con el final (fundido a negro)
     const x = cl((Z_X0 - z) / (Z_X0 - Z_X1), 0, 1);       // 0 = zona de cortinas, 1 = junto a la puerta
     const tgt = { cort: Math.cos(x * Math.PI / 2), fin: Math.sin(x * Math.PI / 2) };   // crossfade de potencia constante
     const duck = narr.muted ? 0 : 0.5 + 0.5 * narr.duck;              // baja un poco (no tanto como la música) mientras habla la narración; mudo con el resto
