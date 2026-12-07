@@ -5,27 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abrir Antes De en el navegador</title>
 <style>
-:root{color-scheme:dark}
-body{margin:0;min-height:100svh;display:grid;place-items:center;background:#000;color:#f2f2f2;font:1rem/1.5 Georgia,serif}
-main{box-sizing:border-box;width:min(100%,29rem);padding:2rem;text-align:center}
-h1{margin:0;color:#9dbdc4;font-size:clamp(2.5rem,10vw,4rem);line-height:1.1}
-p{margin:1.25rem 0}
+:root{color-scheme:dark;font:100%/1.55 Georgia,"Times New Roman",serif;color:#e9e4da;background:#090d13}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at 50% 18%,#22353e 0%,#101820 40%,#080a0d 77%)}
+main{width:min(100%,31rem);padding:clamp(2rem,8vw,4rem) clamp(1.25rem,7vw,3.25rem);text-align:center;background:linear-gradient(160deg,#11191df2,#0b0d10);border:1px solid #77654b;outline:1px solid #493d30;outline-offset:-6px;box-shadow:0 24px 72px #0008}
+.logo{display:block;width:min(92%,19rem);height:auto;aspect-ratio:4.45;object-fit:cover;margin:0 auto}
+h1{margin:.75rem 0 0;font-size:1.15rem;font-weight:400;text-transform:uppercase;letter-spacing:.2em;color:#afcace}
+h1::after{content:"";display:block;width:3.25rem;height:1px;margin:1.6rem auto;background:#8d7650}
+p{margin:0 auto 1.4rem;text-wrap:pretty}
 a{color:inherit;text-underline-offset:.2em}
-.open{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 1.25rem;border-radius:2px;background:#e3bd81;color:#251c12;text-decoration:none}
+.open{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:.55rem 1.4rem;border-radius:2px;background:#e3bd81;color:#251c12;text-decoration:none}
+.open:hover{background:#f0d2a2}
 .open[hidden]{display:none}
 a:focus-visible,summary:focus-visible{outline:2px solid #e3bd81;outline-offset:4px}
-details{margin-top:1.5rem;color:#d2d2d2;text-align:left}
-summary{cursor:pointer}
+details{margin:1.1rem auto 0;font-size:.94rem;color:#c6c4ba}
+summary{cursor:pointer;padding:.58rem 0}
+details p{margin:.45rem auto 0}
 </style>
 </head>
 <body>
 <main>
+<img class="logo" src="../recursos/logo-ca7orce.png" alt="CA7ORCE" width="1672" height="941">
 <h1>Antes De</h1>
-<p>Abrí la experiencia en tu navegador para grabar audio con el filtro.</p>
+<p>Para disfrutar mejor el recorrido, abrí <em>Antes De</em> en Google Chrome.</p>
 <a class="open" id="open-browser" href="https://educatorce.github.io/Antes-de-2.0/">Abrir en el navegador ↗</a>
 <details id="browser-help">
-<summary>Cómo salir del navegador de Instagram</summary>
-<p>Tocá <strong>⋯</strong> en Instagram y elegí <strong>Abrir en navegador externo</strong>. Si la opción no aparece, copiá el <a id="destination" href="https://educatorce.github.io/Antes-de-2.0/">enlace de Antes De</a> y pegalo en Safari o Chrome.</p>
+<summary>¿Seguís en Instagram?</summary>
+<p>Tocá <strong>⋯</strong> en Instagram y elegí <strong>Abrir en navegador externo</strong>. Si la opción no aparece, copiá el <a id="destination" href="https://educatorce.github.io/Antes-de-2.0/">enlace de Antes De</a> y pegalo en Chrome.</p>
 </details>
 </main>
 <script>
@@ -36,8 +42,9 @@ const agent = navigator.userAgent;
 const instagram = /Instagram/i.test(agent);
 
 if (instagram) {
-  help.open = true;
+
   if (/Android/i.test(agent)) {
+    openBrowser.textContent = 'Abrir en Chrome ↗';
     const url = new URL(destination);
     openBrowser.href = 'intent://' + url.host + url.pathname +
       '#Intent;scheme=https;action=android.intent.action.VIEW;package=com.android.chrome;end';
@@ -45,6 +52,7 @@ if (instagram) {
     openBrowser.href = 'instagram://extbrowser/?url=' + encodeURIComponent(destination);
   } else {
     openBrowser.hidden = true;
+    help.open = true;
   }
 } else {
   window.location.replace(destination);
