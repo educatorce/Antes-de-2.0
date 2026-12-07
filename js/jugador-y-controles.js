@@ -106,7 +106,9 @@ startEl.addEventListener('click', () => {
   startEl.style.display = 'none';
   if(first) narr.unlock(); else if(menuPaused) resumeExperience();
   document.body.classList.add('playing');
-  if (TOUCH && first) try { document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+  if (TOUCH && !document.fullscreenElement) {
+    try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {}
+  }
   if (!TOUCH) try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
 });
 startEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startEl.click(); } });
