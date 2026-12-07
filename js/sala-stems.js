@@ -105,13 +105,14 @@ uniform vec3 uWallMap;
 uniform vec3 uVoiceMap;
 uniform vec3 uRoomOrigin;
 uniform float uVoiceZ;
+uniform float uSurface;
 varying vec2 vWall;
 varying vec2 vRibbon;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.);
   // El anexo está elevado y girado 180 grados respecto de la escena.
   vec3 local = vec3(-world.x, world.y, -world.z) - uRoomOrigin;
-  vWall = vec2(dot(uWallMap, vec3(1., local.xz)), local.y);
+  vWall = vec2(dot(uWallMap, vec3(1., local.xz)), uSurface > 1.5 ? local.z + 10. : local.y);
   vRibbon = vec2(dot(uVoiceMap, vec3(1., local.xy)), local.z - uVoiceZ);
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
@@ -168,12 +169,7 @@ float ribbon() {
 void main() {
   float vocal = ribbon();
   vec3 col = CYAN * vocal;
-  // El techo recibe la misma cinta y usa la misma distancia de recorrido.
-  if (uSurface > 1.5) {
-    gl_FragColor = vec4(1. - exp(-col * .85), uRoom);
-    return;
-  }
-
+  bool overhead = uSurface > 1.5;
   float u = vWall.x, y = vWall.y;
   float drumLight = 0., drumBend = 0., otherHit = 0.;
   if (uK.x > .005 && uDrum.y > .005) {
@@ -185,7 +181,8 @@ void main() {
     if (a.z >= 1.) continue;
 
     if (a.w < .5 && uK.x > .005) {
-      vec2 d = vec2(wallDistance(u, a.x, 88.), y - a.y);
+      // En el techo el golpe nace sobre el cubo, incluso con un ataque suave.
+      vec2 d = vec2(wallDistance(u, a.x, 88.), y - (overhead ? ${(DEF[0].p[1]-OZ+10).toFixed(2)} : a.y));
       float distance = length(d * vec2(1., 1.35));
       float front = mix(.1, b.z, 1. - pow(1. - a.z, 1.6));
       if (abs(distance - front) < 1.65) {
@@ -202,13 +199,15 @@ void main() {
         drumLight += (1. - smoothstep(.03, .12, edge)) * pow(1. - a.z, 2.) * 1.35;
       }
     } else if (a.w > .5 && uK.z > .005) {
-      vec2 d = vec2(wallDistance(u, a.x, 44.), y - a.y);
-      float angle = atan(d.y, d.x);
-      float radius = b.z * (1. - pow(1. - a.z, 2.5));
-      radius *= .55 + .4 * cos(b.y * angle + b.w);
-      float edge = 1. - smoothstep(.012, .05, abs(length(d) - radius));
-      float draw = 1. - smoothstep(a.z * 2.4, a.z * 2.4 + .04, (angle + 3.14159) / 6.28318);
-      otherHit += edge * draw * pow(1. - a.z, 1.5) * b.x * 1.6;
+      // Ataque de púa o tecla: tres incisiones se abren a lo largo de la cuerda.
+      float along = wallDistance(u, a.x, 44.);
+      float height = overhead ? y * .21 : y;
+      float across = height - a.y - along * .085;
+      float spread = .055 + .24 * a.z;
+      float stroke = min(abs(across), abs(abs(across) - spread));
+      float tip = (1. - pow(1. - a.z, 3.)) * b.z;
+      float segment = smoothstep(-.16, .03, along) * (1. - smoothstep(tip, tip + .18, along));
+      otherHit += (1. - smoothstep(.014,.055,stroke)) * segment * (1. - a.z) * b.x;
     }
   }
   col += RED * drumLight * uK.x;
@@ -218,10 +217,12 @@ void main() {
     float horizontal = wallDistance(u, uBass.w, 88.);
     float gather = 1. - smoothstep(0., mix(45., .32, retreat), abs(horizontal));
     float height = mix(.26 + rise * (2.3 + .55 * level), .14, retreat);
-    float reach = 1. - smoothstep(height * .26, height + .18, y);
+    // La misma marea entra al techo desde el lado del octaedro.
+    float bassDepth = overhead ? (20. - y) * .17 : y;
+    float reach = 1. - smoothstep(height * .26, height + .18, bassDepth);
     float bend = min(drumBend, 1.) * uK.x * (1. - retreat);
     float sampleU = mod(u + uT * .42 + bend * .85, 44.);
-    float n = wallNoise(vec2(sampleU, (y + bend * .45) / max(.32, height)), .32);
+    float n = wallNoise(vec2(sampleU, (bassDepth + bend * .45) / max(.32, height)), .32);
     float threshold = .64 - level * .23;
     float fill = smoothstep(threshold, threshold + .085, n);
     float rim = 1. - smoothstep(0., .047, abs(n - threshold - .06));
@@ -230,13 +231,14 @@ void main() {
   }
 
   if (uK.z > .005) {
-    float n = wallNoise(vec2(mod(u - uT * .35, 44.), y - uT * .03), .2);
-    float d = abs(fract(n * 7.) - .5);
-    float width = .02 + .035 * uOther;
-    float line = 1. - smoothstep(width, width + .03, d);
-    float window = .24 + .76 * pow(.5 + .5 * sin(u * .4284 - uT * .7), 2.);
+    float height = overhead ? y * .21 : y;
+    float lane = height - .085 * u + .05 * uOther * sin(u * 2. - uT * 9.);
+    float wire = abs(fract(lane * 1.6) - .5);
+    float line = 1. - smoothstep(.012, .045 + .022 * uOther, wire);
+    float dash = abs(fract(u / 5.5 + floor(lane * 1.6) * .37) - .5);
+    float sustain = 1. - smoothstep(.06 + .35 * uOther, .12 + .35 * uOther, dash);
     float spaceForVoice = 1. - .92 * smoothstep(.035, .32, vocal);
-    col += GOLD * (line * window * (.24 + .58 * uOther) + otherHit) * spaceForVoice * uK.z;
+    col += GOLD * (line * sustain * uOther + otherHit) * spaceForVoice * uK.z;
   }
   gl_FragColor = vec4(1. - exp(-col * .85), uRoom);
 }`;
@@ -273,7 +275,7 @@ for (const [x, rotation, map, route] of [
   projection(9.2,roomHeight,x,2.1,5.4,rotation,map,1,route);
   projection(1.6,1.8,x,3.3,0,rotation,map,1,route);
 }
-const ceiling = projection(24,20,0,roomHeight,0,0,[0,0,0],2,[voiceRise+rightWall,-1,0]);
+const ceiling = projection(24,20,0,roomHeight,0,0,[12,1,0],2,[voiceRise+rightWall,-1,0]);
 
 // Al apagar el bajo, el último rastro conecta la pared con el octaedro.
 const bassZ = DEF[1].p[1];
@@ -364,7 +366,7 @@ function wallFx(t,inK) {
   otherEnvelope = approach(otherEnvelope,otherLevel,dt,otherLevel>otherEnvelope?.055:.16);
   otherBaseline = approach(otherBaseline,otherLevel,dt,.29);
   if (other.on && otherLevel > otherBaseline*1.3+.1 && otherLevel > .45 && t-lastOther > .3) {
-    pulse(t,2.6,Math.random()*44,.8+Math.random()*2.7,1,otherLevel,3+Math.random()*3,1.4,Math.random()*6.28);
+    pulse(t,1.15,Math.random()*22,.6+Math.random()*2.8,1,otherLevel,0,2+5*otherLevel);
     lastOther = t;
   }
   pulses.forEach((shape,i) => {
@@ -381,7 +383,8 @@ function wallFx(t,inK) {
   roomUniforms.uOther.value = otherEnvelope;
   const lit = inK > .005 && (drums.k+bass.level+other.k+voice.opacity) > .02;
   projections.forEach(mesh => { mesh.visible = lit; });
-  ceiling.visible = lit && voice.length + .22 > voiceRise && voice.opacity > .005;
+  ceiling.visible = lit && (drums.k + bass.level + other.k > .02 ||
+    (voice.length + .22 > voiceRise && voice.opacity > .005));
   bassReturn.visible = inK > .005 && !low.on && bass.retreat > .28 && bass.retreat < 1 && bass.releaseLevel > .02;
   bassReturn.material.uniforms.uTravel.value = (bass.retreat-.28)*1.8;
   bassReturn.material.uniforms.uStrength.value = inK*bass.releaseLevel*Math.min(1,(1-bass.retreat)*5);
