@@ -211,6 +211,19 @@ const refl3 = (function () {
     const tex = new THREE.TextureLoader().load(IMG[i]); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = TOUCH ? 4 : 8;
     const pic = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
     pic.position.set(x, PY, zf + dir * 0.085); pic.rotation.y = dir > 0 ? 0 : Math.PI; scene.add(pic);
+    if (i === 1) {
+      // Tilde manuscrita sobre la E de «Qué lío», en coordenadas de la ilustración.
+      const accent = new THREE.Shape();
+      accent.moveTo(0, 0);
+      accent.quadraticCurveTo(1, 8, 10, 16);
+      accent.quadraticCurveTo(10, 7, 0, 0);
+      const ink = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 1 });
+      ink.color.convertSRGBToLinear();
+      const mark = new THREE.Mesh(new THREE.ShapeGeometry(accent), ink);
+      mark.position.set(PW * (801 / 1080 - .5), PH * (.5 - 1198 / 1350), .003);
+      mark.scale.set(PW / 1080, PH / 1350, 1);
+      pic.add(mark);
+    }
   });
 })();
 

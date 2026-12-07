@@ -199,6 +199,7 @@ const narr = (function () {
     portero.reset();
     doors.forEach(d => { d.target = 0; });
     pre.reset(); resetCorridorFixtures();
+    torchDoorAttempted = false;
     if (window.torchesReset) torchesReset();   // las antorchas vuelven a apagarse
     stems.reset();   // los stems encendidos antes de reiniciar no deben seguir sonando
     for (const k in lit) { lit[k] = false; litK[k] = 0; }

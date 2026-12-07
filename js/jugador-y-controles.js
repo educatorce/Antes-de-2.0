@@ -29,11 +29,12 @@ function tapDoor(cx, cy) {
   if (d && Math.abs(player.y - d.g.position.y) < 2 && Math.hypot(player.x - d.cx, player.z - d.cz) < 2.6) toggleDoor(d);
 }
 function torchesCount(){return [0,1,2,3].filter(i=>window.torchLitAt && torchLitAt(i)).length;}
+let torchDoorAttempted = false;
 function doorRequirement(d){
   const k=doors.indexOf(d);
   if(k===1 && !lit.pyr) return 'Enciende el reloj de arena';
   if(k===2 && candleState!=='held') return candleState==='table'?'Enciende la vela':'Toma la vela';
-  if(pre.dd.includes(d)) {if(torchesCount()<4) return 'Enciende las cuatro antorchas'; if(!narr.done[2]) return 'Escucha la narración para avanzar'; return '';}
+  if(pre.dd.includes(d)) {if(torchesCount()<4) return 'Enciende todas las antorchas'; if(!narr.done[2]) return 'Escucha la narración para avanzar'; return '';}
   if(k===4 && (!lit.spiral || !stairRevealed)) return 'Coloca la vela en el pedestal y mira hacia la escalera';
   if(k===5 && !stems.done()) return 'Activa los cuatro stems';
   if(!d.free && narr.lockedDoor(k)) return 'Escucha la narración para avanzar';
@@ -42,7 +43,10 @@ function doorRequirement(d){
 function toggleDoor(d) {
   if (!d) return;
   if (d.locked) return;   // las puertas de la sala previa no se abren otra vez una vez dentro
-  if (!d.target && doorRequirement(d)) return;   // espera a que termine la narración de esta sala
+  if (!d.target && doorRequirement(d)) {
+    if (pre.dd.includes(d) && torchesCount() < 4) torchDoorAttempted = true;
+    return;
+  }
   // no cerrar la puerta si estás parado en el umbral
   const ax = d.ax === 'x';
   if (d.target && Math.abs(ax ? player.x - d.cx : player.z - d.cz) < 0.9 && Math.abs(ax ? player.z - d.cz : player.x - d.cx) < 1.1) return;

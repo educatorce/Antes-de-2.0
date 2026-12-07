@@ -247,19 +247,34 @@ function tick(now) {
     head.position.y = 0.6 + Math.sin(T * 1.5) * 0.03;
   } else updateHourglass(dt * litK.pyr);   // el reloj solo gira y corre la arena después de interactuar con él
 
-  let objective='', subtle='', stage='';
+  let objective='', subtle='', stage='', torchInstruction='';
   if(!finale.on && !narr.ending){
     if(pz>0.5){stage='';}
     else if(zone===0){stage='hourglass'+lit.pyr+narr.done[0];subtle=!lit.pyr?'Observa el reloj de arena':!narr.done[0]?'Explora la habitación':'Observa la puerta';objective=!lit.pyr?'Enciende el reloj de arena':!narr.done[0]?'Explora la habitación para escuchar la narración':'Abre la puerta para continuar';}
     else if(zone===1){stage='candle'+candleState+narr.done[1];subtle=candleState==='table'?'Acércate a la vela':candleState==='lit'?'Observa la llama':!narr.done[1]?'Explora la habitación':'Observa la puerta';objective=candleState==='table'?'Enciende la vela':candleState==='lit'?'Toma la vela':!narr.done[1]?'Explora la habitación para escuchar la narración':'Abre la puerta para continuar';}
-    else if(zone===2){const n=torchesCount();stage=pz>-48.2?'torches'+n+narr.done[2]:'corridor';subtle=pz>-48.2?(n<4?'Aún quedan rincones en penumbra':'Elige una puerta'):'';objective=pz>-48.2?(n<4?'Enciende las antorchas restantes':'Elige una puerta'):'Continúa por el pasillo';}
+    else if (zone === 2) {
+      if (pz > -48.2) {
+        const remaining = 4 - torchesCount();
+        stage = 'torches' + remaining + narr.done[2];
+        objective = 'Enciende todas las antorchas';
+        subtle = 'Aún quedan rincones en penumbra';
+        if (remaining === 0) torchInstruction = 'Elegí una puerta';
+        else if (torchDoorAttempted) {
+          const count = remaining === 1 ? 'Falta 1' : 'Faltan ' + remaining;
+          torchInstruction = objective + ' · ' + count;
+        }
+      } else {
+        stage = 'corridor';
+        objective = 'Continúa por el pasillo';
+      }
+    }
     else if(zone===3){stage='spiral'+lit.spiral+stairRevealed+narr.done[3];subtle=!lit.spiral?'Observa el pedestal':!stairRevealed?'Mira a tu alrededor':!narr.done[3]?'Explora la habitación':'Observa la escalera';objective=!lit.spiral?'Coloca la vela en el pedestal':!stairRevealed?'Dirige la mirada hacia la escalera':!narr.done[3]?'Explora la habitación para escuchar la narración':'Sube por la escalera';}
     else if(zone===4){stage='stems'+[0,1,2,3].map(i=>+stems.isOn(i)).join('')+stems.done()+narr.done[4];subtle=!stems.done()?'Explora los sonidos de la habitación':!narr.done[4]?'Explora la habitación':'Observa la puerta';objective=!stems.done()?'Activa los cuatro elementos sonoros':!narr.done[4]?'Explora la habitación para escuchar la narración':'Abre la puerta para continuar';}
     else if(zone===5){stage='final'+narr.done[5];subtle='Observa la cerradura';objective=!narr.done[5]?'Explora la habitación para escuchar la narración':'Acércate a la cerradura';}
   }
   if(stage!==assistKey){assistKey=stage;assistTime=0;}
   if(stage && bootStarted && !narr.speaking && !document.hidden)assistTime+=Math.min(raw,.25);
-  showAssist(assistTime>=30?objective:assistTime>=15?subtle:'',dt,narr.speaking||!bootStarted||finale.on||narr.ending);
+  showAssist(torchInstruction || (assistTime>=30?objective:assistTime>=15?subtle:''),dt,(narr.speaking && !torchInstruction)||!bootStarted||finale.on||narr.ending);
   portero.update(dt);
   camera.updateMatrixWorld();
   const nd = closestDoor(), sp = stems.prompt();
