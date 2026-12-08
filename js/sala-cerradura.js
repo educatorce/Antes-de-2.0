@@ -5,7 +5,8 @@ dkey.box = { x0: -32.1, x1: -31.9, z0: ZC - 0.8, z1: ZC + 0.8 };
 dkey.locked = true; dkey.lockMsg = 'Activa los 4 stems para abrir la puerta';
 // La puerta de salida de la sala de los stems ES el cuadro: el hueco es pared hasta activar los 4 stems; entonces aparece el cuadro enmarcado y se abre como puerta.
 const keyDoor = (function () {
-  dkey.g.children.forEach(c => { c.visible = false; });   // hoja de madera y pomos originales: ocultos
+  const [wood, ...knobs] = dkey.g.children;
+  wood.visible = false;
   const fm = new THREE.MeshStandardMaterial({ color: 0x14161d, roughness: 0.5, metalness: 0.4, transparent: true, opacity: 0 });
   const leaf = new THREE.Group(); leaf.position.set(0.8, 1.2, 0); leaf.visible = false; dkey.g.add(leaf);
   leaf.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.12), fm));
@@ -14,6 +15,20 @@ const keyDoor = (function () {
   for (let i = 0; i < uv.count; i++) uv.setX(i, 0.185 + uv.getX(i) * 0.63);
   const pa = new THREE.Mesh(pg, pm); pa.position.z = 0.07; leaf.add(pa);
   const pb = new THREE.Mesh(pg, pm); pb.position.z = -0.07; pb.rotation.y = Math.PI; leaf.add(pb);
+  const brass = new THREE.MeshStandardMaterial({
+    color: 0x71502d, roughness: 0.48, metalness: 0.55, emissive: 0x352311, emissiveIntensity: 0.3
+  });
+  const mount = new THREE.CylinderGeometry(.04, .048, .063, 16);
+  for (const knob of knobs) {
+    const side = Math.sign(knob.position.z);
+    const base = new THREE.Mesh(mount, brass);
+    base.position.set(.738, -.10, side * .09);
+    base.rotation.x = side * Math.PI / 2;
+    knob.position.set(base.position.x, base.position.y, side * .139);
+    knob.scale.setScalar(.83);
+    knob.material = brass;
+    leaf.add(base, knob);
+  }
   leaf.traverse(part => part.layers.set(stems.soundLayer));
   const fill = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), new THREE.MeshStandardMaterial({ color: 0x2a2f3d, roughness: 0.95, side: THREE.DoubleSide }));   // pared que tapa el hueco mientras no hay cuadro-puerta (mismo color que las paredes de la sala)
   fill.position.set(32, 1.2, ZC); fill.rotation.y = -Math.PI / 2; annex.add(fill); fill.userData.noCull = true; leaf.userData.noCull = true;   // coordenadas del annex: x = 32 es la pared de la puerta de salida

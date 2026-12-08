@@ -9,7 +9,7 @@ var OX = 20, OZ = ZC, touch = TOUCH;
 const roomHeight = 4.2;
 const leftWall = -11.83;
 const rightWall = 12;
-// Esta capa conserva las proyecciones y la puerta durante el fundido.
+// Esta capa conserva las proyecciones, los objetos y la puerta durante el fundido.
 const soundLayer = 1;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function hex(c) { return '#' + c.toString(16).padStart(6, '0'); }
@@ -38,6 +38,8 @@ pl(9.2,4.2,wallM,-11.83,2.1,-5.4,0,Math.PI/2);pl(9.2,4.2,wallM,-11.83,2.1,5.4,0,
 [[8,32.1,OZ-10.2,OZ-10],[8,32.1,OZ+10,OZ+10.2],[31.9,32.1,OZ-10.2,OZ-0.8],[31.9,32.1,OZ+0.8,OZ+10.2],[7.85,8.15,OZ-10.2,OZ-0.8],[7.85,8.15,OZ+0.8,OZ+10.2]].forEach(function(c){acolliders.push({x0:c[0],x1:c[1],z0:c[2],z1:c[3]})});
 var ambL=new THREE.AmbientLight(0x9098b8,0);annex.add(ambL);
 var lampL=new THREE.PointLight(0xffe2b8,0,28);lampL.position.set(OX,3.9,OZ);annex.add(lampL);
+ambL.layers.enable(soundLayer);
+lampL.layers.enable(soundLayer);
 
 var targets=[];
 var items=DEF.map(function(d,i){
@@ -48,6 +50,8 @@ var items=DEF.map(function(d,i){
   var disc=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.03,28),new THREE.MeshBasicMaterial({color:d.color,transparent:true,opacity:.2}));
   disc.position.set(d.p[0],.965,d.p[1]);annex.add(disc);
   var light=new THREE.PointLight(d.color,0,12);light.position.set(d.p[0],2.3,d.p[1]);annex.add(light);
+  for (const part of [mesh, ped, disc]) part.layers.set(soundLayer);
+  light.layers.enable(soundLayer);
   var hit=new THREE.Mesh(new THREE.SphereGeometry(1.15,8,6),new THREE.MeshBasicMaterial({visible:false}));
   hit.position.set(d.p[0],1.8,d.p[1]);hit.userData.i=i;annex.add(hit);
   targets.push(mesh,ped,hit);
@@ -226,7 +230,7 @@ void main() {
     float level = uBass.x, rise = uBass.y, retreat = uBass.z;
     float horizontal = wallDistance(u, uBass.w, 88.);
     float gather = 1. - smoothstep(0., mix(45., .32, retreat), abs(horizontal));
-    float height = mix(.42 + rise * (2.6 + .95 * level), .14, retreat);
+    float height = mix(.26 + rise * (2.3 + .55 * level), .14, retreat);
     // La misma marea entra al techo desde el lado del octaedro.
     float bassDepth = overhead ? (20. - y) * .17 : y;
     float reach = 1. - smoothstep(height * .26, height + .18, bassDepth);
@@ -236,12 +240,8 @@ void main() {
     float threshold = .64 - level * .23;
     float fill = smoothstep(threshold, threshold + .085, n);
     float rim = 1. - smoothstep(0., .047, abs(n - threshold - .06));
-    float crestHeight = height * (.7 + .15 * sin(sampleU * .58 + bend) + .13 * (n - .5));
-    float edge = abs(bassDepth - crestHeight);
-    float crest = 1. - smoothstep(.07, .24 + .12 * level, edge);
-    float bassInk = ((fill * .7 + rim * 1.1) * reach + crest * 1.85)
-                    * mix(1., gather, retreat) * sqrt(level) * uK.y;
-    col += vec3(.79,.32,1.) * bassInk;
+    col += VIOLET * (fill * .42 + rim * .82) * reach
+           * mix(1., gather, retreat) * level * uK.y;
   }
 
   if (uK.z > .005) {
@@ -472,6 +472,7 @@ function toggle(i){
 
 
 var ray=new THREE.Raycaster();ray.far=14;
+ray.layers.enable(soundLayer);
 function nearest(){
   var px=-player.x,pz=2*ZC-player.z;if(px<8.2||(px>30.6&&Math.abs(pz-OZ)<1.4))return -1;
   var b=-1,bd=2.6;
