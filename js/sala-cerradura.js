@@ -14,6 +14,7 @@ const keyDoor = (function () {
   for (let i = 0; i < uv.count; i++) uv.setX(i, 0.185 + uv.getX(i) * 0.63);
   const pa = new THREE.Mesh(pg, pm); pa.position.z = 0.07; leaf.add(pa);
   const pb = new THREE.Mesh(pg, pm); pb.position.z = -0.07; pb.rotation.y = Math.PI; leaf.add(pb);
+  leaf.traverse(part => part.layers.set(stems.soundLayer));
   const fill = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), new THREE.MeshStandardMaterial({ color: 0x2a2f3d, roughness: 0.95, side: THREE.DoubleSide }));   // pared que tapa el hueco mientras no hay cuadro-puerta (mismo color que las paredes de la sala)
   fill.position.set(32, 1.2, ZC); fill.rotation.y = -Math.PI / 2; annex.add(fill); fill.userData.noCull = true; leaf.userData.noCull = true;   // coordenadas del annex: x = 32 es la pared de la puerta de salida
   return { update() {

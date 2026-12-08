@@ -9,6 +9,8 @@ var OX = 20, OZ = ZC, touch = TOUCH;
 const roomHeight = 4.2;
 const leftWall = -11.83;
 const rightWall = 12;
+// Esta capa conserva las proyecciones y la puerta durante el fundido.
+const soundLayer = 1;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function hex(c) { return '#' + c.toString(16).padStart(6, '0'); }
 var DEF = [
@@ -60,6 +62,7 @@ var painting=(function(){
   var tex=new THREE.TextureLoader().load(recursosAntesDeEscena["sala-stems-1"]);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=touch?4:8;
   var cy=1.4;
   var glow=new THREE.PointLight(0x9fd8d0,0,10);glow.position.set(0,cy,2.4);g.add(glow);
+  glow.layers.enable(soundLayer);
   var done=false,k=0;
   return {
     update:function(inK){
@@ -88,7 +91,8 @@ const voiceAcross = rightWall - leftWall;
 const voiceDistance = voiceRise + voiceAcross + roomHeight - .65;
 const drum = {envelope:0, quiet:0, waiting:true, last:-Infinity};
 const bass = {level:0, rise:0, retreat:0, releaseLevel:0, releaseRise:0};
-const voice = {length:0, opacity:0, energy:0, last:-Infinity};
+const voice = {length:0, opacity:0, energy:0, phase:0, last:-Infinity};
+let fadeProgress = 0;
 let otherPeak = .04;
 let otherEnvelope = 0;
 let otherBaseline = 0;
@@ -97,7 +101,7 @@ let lastOther = -Infinity;
 const roomUniforms = {
   uT:{value:0}, uRoom:{value:0}, uK:{value:new THREE.Vector4()},
   uDrum:{value:new THREE.Vector2()}, uBass:{value:new THREE.Vector4()},
-  uVoice:{value:new THREE.Vector3()}, uOther:{value:0},
+  uVoice:{value:new THREE.Vector4()}, uOther:{value:0},
   uPa:{value:pulses}, uPb:{value:accents}
 };
 const roomVertex = `
@@ -119,7 +123,7 @@ void main() {
 const roomFragment = `
 uniform float uT, uRoom, uSurface, uOther;
 uniform vec4 uK, uBass;
-uniform vec3 uVoice;
+uniform vec4 uVoice;
 uniform vec2 uDrum;
 uniform vec4 uPa[${pulseCount}], uPb[${pulseCount}];
 varying vec2 vWall;
@@ -156,14 +160,20 @@ float wallDistance(float from, float to, float period) {
 float ribbon() {
   float along = vRibbon.x;
   if (uSurface < .5 || uVoice.x < .01 || uVoice.y < .005 ||
-      along < 0. || along > uVoice.x + .3 || abs(vRibbon.y) > 2.) return 0.;
-  float center = (.18 + .38 * uVoice.z) * sin(along * 1.45 - uT * 4.)
-                 + .11 * sin(along * 3.2 + uT * 2.);
-  float width = .042 + .07 * uVoice.z;
+      along < 0. || along > uVoice.x + .3) return 0.;
+  float phase = uVoice.w;
+  float sweep = smoothstep(0., 3.5, along);
+  float center = sweep * (-3. + 4.8 * sin(phase * .57 - along * .16)
+                        + 1.45 * sin(along * .54 - phase * 1.3));
+  if (uSurface > 2.5) center = -6. - center;
+  center += (.16 + .65 * uVoice.z) * sin(along * 1.7 - phase * 4.);
+  float width = .065 + .14 * uVoice.z;
   float d = abs(vRibbon.y - center);
   float head = 1. - smoothstep(uVoice.x - .22, uVoice.x + .22, along);
+  float trail = fract(phase * .68 - along / 11.);
+  float ink = smoothstep(0., .05, trail) * (1. - smoothstep(.12, .65, trail));
   return (1. - smoothstep(width * .45, width, d) + .52 * exp(-d * 5.5))
-         * head * smoothstep(0., .4, along) * uVoice.y;
+         * head * smoothstep(0., .4, along) * uVoice.y * ink;
 }
 
 void main() {
@@ -216,7 +226,7 @@ void main() {
     float level = uBass.x, rise = uBass.y, retreat = uBass.z;
     float horizontal = wallDistance(u, uBass.w, 88.);
     float gather = 1. - smoothstep(0., mix(45., .32, retreat), abs(horizontal));
-    float height = mix(.26 + rise * (2.3 + .55 * level), .14, retreat);
+    float height = mix(.42 + rise * (2.6 + .95 * level), .14, retreat);
     // La misma marea entra al techo desde el lado del octaedro.
     float bassDepth = overhead ? (20. - y) * .17 : y;
     float reach = 1. - smoothstep(height * .26, height + .18, bassDepth);
@@ -226,8 +236,12 @@ void main() {
     float threshold = .64 - level * .23;
     float fill = smoothstep(threshold, threshold + .085, n);
     float rim = 1. - smoothstep(0., .047, abs(n - threshold - .06));
-    col += VIOLET * (fill * .42 + rim * .82) * reach
-           * mix(1., gather, retreat) * level * uK.y;
+    float crestHeight = height * (.7 + .15 * sin(sampleU * .58 + bend) + .13 * (n - .5));
+    float edge = abs(bassDepth - crestHeight);
+    float crest = 1. - smoothstep(.07, .24 + .12 * level, edge);
+    float bassInk = ((fill * .7 + rim * 1.1) * reach + crest * 1.85)
+                    * mix(1., gather, retreat) * sqrt(level) * uK.y;
+    col += vec3(.79,.32,1.) * bassInk;
   }
 
   if (uK.z > .005) {
@@ -255,9 +269,11 @@ function projection(w,h,x,y,z,ry,map,surface=0,route=[0,0,0]) {
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w,h),material);
   mesh.position.set(OX+x,y,OZ+z);
-  mesh.rotation.set(surface === 2 ? Math.PI/2 : 0,ry,0);
+  mesh.rotation.set(surface === 3 ? -Math.PI/2 : surface === 2 ? Math.PI/2 : 0,ry,0);
   mesh.translateZ(.012);
   mesh.renderOrder = 5;
+  mesh.layers.set(soundLayer);
+  mesh.userData.noCull = true;
   mesh.visible = false;
   annex.add(mesh);
   projections.push(mesh);
@@ -276,6 +292,7 @@ for (const [x, rotation, map, route] of [
   projection(1.6,1.8,x,3.3,0,rotation,map,1,route);
 }
 const ceiling = projection(24,20,0,roomHeight,0,0,[12,1,0],2,[voiceRise+rightWall,-1,0]);
+const floorProjection = projection(24,20,0,.012,0,0,[12,1,0],3,[voiceRise+rightWall,-1,0]);
 
 // Al apagar el bajo, el último rastro conecta la pared con el octaedro.
 const bassZ = DEF[1].p[1];
@@ -298,6 +315,8 @@ const bassReturn = new THREE.Mesh(new THREE.TubeGeometry(bassReturnPath,24,.065,
   })
 );
 bassReturn.visible = false;
+bassReturn.layers.set(soundLayer);
+bassReturn.userData.noCull = true;
 annex.add(bassReturn);
 
 function approach(value, target, dt, seconds) {
@@ -347,6 +366,7 @@ function updateVoice(t, dt, item) {
   if (syllable) voice.last = t;
   const phrase = item.on && t - voice.last < .24;
   voice.energy = approach(voice.energy,clamp(item.rms/.065,0,1),dt,.085);
+  if (phrase) voice.phase += dt * (.9 + 3.1 * voice.energy);
   const step = phrase ? (10 + 5*voice.energy)*dt : -(item.on ? 18 : 47)*dt;
   voice.length = clamp(voice.length+step,0,voiceDistance);
   const targetOpacity = phrase ? .62 + voice.energy*.38 : 0;
@@ -356,6 +376,9 @@ function updateVoice(t, dt, item) {
 function wallFx(t,inK) {
   const dt = clamp(t - (lastVisualTime ?? t),0,.1);
   lastVisualTime = t;
+  const inside = -player.x > 7.9 && -player.x < 32.15 && Math.abs(player.z-OZ) < 10.2;
+  const fadeTarget = inside && items.every(item => item.on) ? 1 : 0;
+  fadeProgress += clamp(fadeTarget - fadeProgress, -dt / 1.8, dt / 3.2);
   const [drums,low,other,vocals] = items;
   updateDrums(t,dt,drums);
   updateBass(dt,low);
@@ -379,12 +402,13 @@ function wallFx(t,inK) {
   roomUniforms.uK.value.set(drums.k,bassVis,other.k,vocals.k);
   roomUniforms.uDrum.value.set(drumOrigin,Number(drum.waiting));
   roomUniforms.uBass.value.set(bass.level,bass.rise,bass.retreat,bassOrigin);
-  roomUniforms.uVoice.value.set(voice.length,voice.opacity,voice.energy);
+  roomUniforms.uVoice.value.set(voice.length,voice.opacity,voice.energy,voice.phase);
   roomUniforms.uOther.value = otherEnvelope;
   const lit = inK > .005 && (drums.k+bass.level+other.k+voice.opacity) > .02;
   projections.forEach(mesh => { mesh.visible = lit; });
   ceiling.visible = lit && (drums.k + bass.level + other.k > .02 ||
     (voice.length + .22 > voiceRise && voice.opacity > .005));
+  floorProjection.visible = ceiling.visible;
   bassReturn.visible = inK > .005 && !low.on && bass.retreat > .28 && bass.retreat < 1 && bass.releaseLevel > .02;
   bassReturn.material.uniforms.uTravel.value = (bass.retreat-.28)*1.8;
   bassReturn.material.uniforms.uStrength.value = inK*bass.releaseLevel*Math.min(1,(1-bass.retreat)*5);
@@ -513,6 +537,7 @@ function update(t){
 }
 function reset(){   // al reiniciar: apaga todos los stems (y silencia su audio)
   painting.reset();
+  fadeProgress = voice.phase = 0;
   drum.envelope = drum.quiet = 0;
   drum.waiting = true;
   drum.last = -Infinity;
@@ -531,6 +556,7 @@ function reset(){   // al reiniciar: apaga todos los stems (y silencia su audio)
     if(ctx&&nodes&&nodes[i]){var gp=nodes[i].gain.gain,now=ctx.currentTime;gp.cancelScheduledValues(now);gp.setValueAtTime(gp.value,now);gp.linearRampToValueAtTime(0,now+.06)}
   });
 }
-return {update:update,nearest:nearest,toggle:toggle,reset:reset,pick:pick,prompt:prompt,done:function(){return painting.isDone()},painting:painting,isOn:function(i){return !!(items[i]&&items[i].on)},vocals};
+return {update:update,nearest:nearest,toggle:toggle,reset:reset,pick:pick,prompt:prompt,done:function(){return painting.isDone()},painting:painting,isOn:function(i){return !!(items[i]&&items[i].on)},vocals,
+  soundLayer, darkness:() => fadeProgress * fadeProgress * (3 - 2 * fadeProgress)};
 })();
 

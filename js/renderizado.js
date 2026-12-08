@@ -94,6 +94,40 @@ function limitPointLights() {
   plList.sort((a, b) => b.userData.plScore - a.userData.plScore);
   for (let i = 0; i < plList.length; i++) plList[i].visible = i < MAX_PL;
 }
+const fadeScene = new THREE.Scene();
+const fadeCamera = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const fadeMaterial = new THREE.MeshBasicMaterial({
+  color:0, transparent:true, depthWrite:false, depthTest:false, fog:false
+});
+fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),fadeMaterial));
+const blackoutColor = new THREE.Color(0);
+function renderRoomView() {
+  const darkness = stems.darkness();
+  const mask = camera.layers.mask;
+  const background = scene.background;
+  const autoClear = renderer.autoClear;
+  try {
+    if (darkness === 0) {
+      camera.layers.enable(stems.soundLayer);
+    } else if (darkness === 1) {
+      scene.background = blackoutColor;
+      camera.layers.set(stems.soundLayer);
+    } else {
+      camera.layers.disable(stems.soundLayer);
+      renderer.render(scene,camera);
+      renderer.autoClear = false;
+      fadeMaterial.opacity = darkness;
+      renderer.render(fadeScene,fadeCamera);
+      scene.background = null;
+      camera.layers.set(stems.soundLayer);
+    }
+    renderer.render(scene,camera);
+  } finally {
+    renderer.autoClear = autoClear;
+    scene.background = background;
+    camera.layers.mask = mask;
+  }
+}
 const clock = new THREE.Clock();
 let revealTime = null;
 document.addEventListener('visibilitychange', () => { revealTime = null; });
@@ -101,7 +135,7 @@ function tick(now) {
   if (TOUCH && now !== undefined && now - lastT < 14.5) { requestAnimationFrame(tick); return; }   // tope de 60 fps en móviles de 120 Hz
   lastT = now === undefined ? performance.now() : now;
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
-  if(bootFrameReady && (!bootStarted || menuPaused)){revealTime=null;clock.elapsedTime-=raw;renderer.render(scene,camera);requestAnimationFrame(tick);return;}
+  if(bootFrameReady && (!bootStarted || menuPaused)){revealTime=null;clock.elapsedTime-=raw;renderRoomView();requestAnimationFrame(tick);return;}
   if(narr.ending||finale.on)document.body.classList.remove('playing');else if(bootStarted)document.body.classList.add('playing');
   const frameTime = performance.now();
   const revealDelta = document.hidden || revealTime === null ? 0 : (frameTime - revealTime) / 1000;
@@ -293,7 +327,7 @@ function tick(now) {
   updateCull();
   glassRoof.postCull();
   limitPointLights();
-  renderer.render(scene, camera);
+  renderRoomView();
   if (!bootFrameReady) { bootFrameReady=true; finishBoot(); }
   adaptRes(raw);
   requestAnimationFrame(tick);

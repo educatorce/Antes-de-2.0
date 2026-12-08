@@ -21,6 +21,7 @@ function interact(fromPrompt) {
   toggleDoor(cd);
 }
 const doorRay = new THREE.Raycaster(); doorRay.far = 4;
+doorRay.layers.enable(stems.soundLayer);
 function tapDoor(cx, cy) {
   doorRay.setFromCamera({ x: cx / innerWidth * 2 - 1, y: -(cy / innerHeight) * 2 + 1 }, camera);
   const h = doorRay.intersectObjects(doors.map(d => d.g), true)[0];
