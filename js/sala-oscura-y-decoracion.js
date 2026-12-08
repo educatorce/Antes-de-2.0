@@ -68,15 +68,52 @@ const pre = (function () {
     dup.push(addBox(0.06, 0.06, DL - 0.2, cx + side * 1.19, 3.45, DCZ, rodMat, false));
   }
   const xs = [-DX, DX];
+  // Prolongación visual hasta el fondo del pasillo. No añade colisiones a los nichos del pasillo real.
+  const vista = new THREE.Group();
+  vista.userData.roomMask = 1 << 3;
+  scene.add(vista);
+  const vistaInterior = new THREE.Group();
+  vista.add(vistaInterior);
+  const vistaLength = DZ1 - CORR_Z1, vistaCenter = (DZ1 + CORR_Z1) / 2;
+  const vistaFloorMap = chessTex(2, vistaLength / 1.3);
+  vistaFloorMap.offset.y = DL / 1.3;
+  const vistaFloor = new THREE.MeshStandardMaterial({ map: vistaFloorMap, roughness: 0.35 });
+  const vistaCurtain = new THREE.MeshStandardMaterial({ color: 0x8b0f1a, roughness: 0.85 });
+  function vistaBox(w, h, d, x, y, z, material) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    vistaInterior.add(mesh);
+  }
   xs.forEach(cx => {
     dup.push(addBox(0.3, 3.5, DL, cx - 1.45, 1.75, DCZ, wallC), addBox(0.3, 3.5, DL, cx + 1.45, 1.75, DCZ, wallC));
     dup.push(addBox(3.2, 0.2, DL, cx, 3.6, DCZ, ceilM, false));
-    dup.push(addBox(2.9, 3.5, 0.3, cx, 1.75, DZ1 - 0.1, wallC));
+    const distantFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.6, vistaLength), vistaFloor);
+    distantFloor.rotation.x = -Math.PI / 2;
+    distantFloor.position.set(cx, 0.012, vistaCenter);
+    vistaInterior.add(distantFloor);
+    for (const side of [-1, 1]) vistaBox(0.3, 3.5, vistaLength, cx + side * 1.32, 1.75, vistaCenter, vistaCurtain);
+    vistaBox(3.2, 0.2, vistaLength, cx, 3.6, vistaCenter, ceilM);
+    // La hoja XIV queda delante del muro de la espiral, también en la vista lateral.
+    const exitView = corridorExitDoor.g.clone();
+    exitView.position.x += cx;
+    exitView.position.z += .2;
+    vistaInterior.add(exitView);
     const fm = new THREE.Mesh(new THREE.PlaneGeometry(2.6, DL), new THREE.MeshStandardMaterial({ map: chessTex(2, DL / 1.3), roughness: 0.35 }));
     fm.rotation.x = -Math.PI / 2; fm.position.set(cx, 0.012, DCZ); scene.add(fm);
     curtainAt(-1, cx); curtainAt(1, cx);
     for(const side of [-1,1]) dup.push(corridorRodDetails(cx,side,DZ0-0.2,DZ1+0.2));
-    for (let i = 0; -54.5 - i * 4 > DZ1 + 0.5; i++) dup.push(corridorChandelier(cx, -54.5 - i * 4, i));
+    let lampTemplate;
+    for (let i = 0; i < 10; i++) {
+      const z = -54.5 - i * 4;
+      if (z > DZ1 + .5) {
+        lampTemplate = corridorChandelier(cx, z, i);
+        dup.push(lampTemplate);
+      } else {
+        const lamp = lampTemplate.clone();
+        lamp.position.z = z;
+        vistaInterior.add(lamp);
+      }
+    }
   });
 
   // Sellado: al avanzar ~2 m tras la puerta se cierran y bloquean ambas; poco después el jugador pasa al pasillo real
@@ -85,10 +122,15 @@ const pre = (function () {
     if (!sealed) {
       for (let i = 0; i < 2; i++) if (Math.abs(player.x - xs[i]) < 1.4 && player.z < -50 && player.z > -53.5) { sealed = true; dd.forEach(d => { d.target = 0; d.locked = true; }); break; }
     } else if (player.z < -53 && player.z > -60) {
-      for (let i = 0; i < 2; i++) if (Math.abs(player.x - xs[i]) < 2) { player.x -= xs[i]; break; }
+      for (const cx of xs) {
+        if (Math.abs(player.x - cx) >= 2) continue;
+        player.x -= cx;
+        vistaInterior.visible = false;
+        break;
+      }
     }
   }
-  function reset() { sealed = false; hintX = (Math.random() < 0.5 ? -1 : 1) * DX; dd.forEach(d => { d.locked = false; }); }
+  function reset() { sealed = false; vistaInterior.visible = true; hintX = (Math.random() < 0.5 ? -1 : 1) * DX; dd.forEach(d => { d.locked = false; }); }
   return { update, reset, dd, dup, get hintX() { return hintX; } };
 })();
 
