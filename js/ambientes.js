@@ -96,14 +96,17 @@ const roomAmb = (function () {
 
 // ---- Ambiente del exterior: "EXTERIOR" en loop; arranca con un fade in lento al dar el primer paso. Dentro de la sala 1 sigue sonando más suave hasta interactuar con el reloj de arena (ahí se apaga) ----
 const extAmb = (function () {
-  const VOL = 0.3;                                    // volumen de la pista
+  const VOL = 0.46;                                   // volumen exterior
+  const BELL_VOL = 0.5;
+  const BELL_AMBIENCE = 0.38;                         // el exterior sigue de fondo durante la respuesta
   const FADE_IN = 0.7;                                // velocidad del fade in (≈ 3 s hasta el volumen completo)
   const Z_HOUSE = 0.15, Z_FADE_LEN = 1.65;            // al cruzar la puerta de la casa baja en ~1,7 m hasta el nivel de la sala 1
-  const ROOM1_K = 0.5;                                // dentro de la sala 1 suena a este factor del volumen del exterior
+  const ROOM1_VOL = 0.15;                             // volumen después de cruzar el umbral
   const Z_R1_END = -16.2;                             // al salir de la sala 1 por el fondo se corta
   const SRC = recursosAntesDeAudio["ambientes-4"];
   let ctx = null, buf = null, src = null, g = null, v = 0, moved = false, hgDone = false;
-  let bellMute = null, bell = null, reverbBuffer = null, vocalClips = null, lastClip = -1;
+  let bellDuckGain = null, bell = null, reverbBuffer = null, vocalClips = null, lastClip = -1;
+  let bellDucking = false;
   function b64buf(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
   function init() {
     if (menuPaused) return;
@@ -112,8 +115,8 @@ const extAmb = (function () {
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
       const AC = window.AudioContext || window.webkitAudioContext; ctx = trackAudio(new AC());
       g = ctx.createGain(); g.gain.value = 0;
-      bellMute = ctx.createGain();
-      g.connect(bellMute); bellMute.connect(ctx.destination);
+      bellDuckGain = ctx.createGain();
+      g.connect(bellDuckGain); bellDuckGain.connect(ctx.destination);
       const bad = e => { buf = null; console.warn('Ambiente exterior: no se pudo decodificar', e); };
       try { const p = ctx.decodeAudioData(b64buf(SRC.split(',')[1]), b => { buf = b; }, bad); if (p && p.catch) p.catch(bad); } catch (e) { bad(e); }
       ctx.resume();
@@ -152,10 +155,11 @@ const extAmb = (function () {
   }
   function ring() {
     init();
-    if (!ctx || !bellMute || narr.muted) return;
+    if (!ctx || !bellDuckGain || narr.muted) return;
     const returning = bell?.returning ?? 0;
     stopBell();
     const output = ctx.createGain();
+    output.gain.value = BELL_VOL;
     output.connect(ctx.destination);
     const click = sound(0.055, t => 0.28 * (Math.random() * 2 - 1) * Math.exp(-110 * t));
     const cue = { output, sources: [play(click, output, ctx.currentTime)], returning, end: Infinity };
@@ -178,7 +182,7 @@ const extAmb = (function () {
     const now = ctx.currentTime;
     const answer = now + 0.62;
     const end = answer + clip.duration;
-    cue.returning = end + 2.75;
+    cue.returning = end + 0.85;                        // vuelve el ambiente mientras queda la cola de reverberación
 
     if (!reverbBuffer) {
       const scale = Math.sqrt(3 * 4.3 / ctx.sampleRate);
@@ -196,7 +200,7 @@ const extAmb = (function () {
     reverb.connect(wet); wet.connect(cue.output); direct.connect(cue.output);
 
     const envelope = ctx.createGain();
-    const fade = Math.min(0.07, clip.duration / 3);
+    const fade = Math.min(0.18, clip.duration / 3);
     envelope.gain.setValueAtTime(0, answer);
     envelope.gain.linearRampToValueAtTime(1, answer + fade);
     envelope.gain.setValueAtTime(1, end - fade);
@@ -207,7 +211,7 @@ const extAmb = (function () {
     envelope.connect(highpass); highpass.connect(lowpass);
     lowpass.connect(direct); lowpass.connect(reverb);
     cue.sources.push(play(buffer, envelope, answer, clip.offset, clip.duration));
-    cue.end = cue.returning + 0.9;
+    cue.end = end + reverbBuffer.duration + 0.05;
   }
   function stopBell() {
     if (!bell) return;
@@ -217,24 +221,28 @@ const extAmb = (function () {
   }
   function resetBell() {
     stopBell();
-    if (bellMute) bellMute.gain.setTargetAtTime(1, ctx.currentTime, 0.18);
+    setBellDucking(false);
+  }
+  function setBellDucking(ducking) {
+    if (ducking === bellDucking) return;
+    bellDucking = ducking;
+    bellDuckGain.gain.setTargetAtTime(ducking ? BELL_AMBIENCE : 1, ctx.currentTime, ducking ? 0.24 : 0.62);
   }
   const cl = (x, a, b) => Math.max(a, Math.min(b, x));
   function update(dt) {
     if (!ctx) return;
     if (bell) {
       if (ctx.currentTime >= bell.end) stopBell();
-      else bell.output.gain.value = narr.muted ? 0 : 1;
+      else bell.output.gain.value = narr.muted ? 0 : BELL_VOL;
     }
     // La pista sigue corriendo durante el fundido, con su volumen de zona.
-    const duckBell = bell && ctx.currentTime < bell.returning;
-    bellMute.gain.setTargetAtTime(duckBell ? 0 : 1, ctx.currentTime, duckBell ? 0.095 : 0.18);
+    setBellDucking(Boolean(bell && ctx.currentTime < bell.returning));
     const z = player.z, atStart = Math.abs(player.x) < 0.01 && Math.abs(z - 40) < 0.01;   // posición inicial (también tras reiniciar)
     if (atStart) { moved = false; hgDone = false; } else moved = true;                  // el primer paso lo activa (al reiniciar se rearma)
     if (lit.pyr) hgDone = true;                                                         // al interactuar con el reloj de arena el exterior se despide para siempre
-    const lvl = ROOM1_K + (1 - ROOM1_K) * cl((z - (Z_HOUSE - Z_FADE_LEN)) / Z_FADE_LEN, 0, 1);   // 1 afuera -> ROOM1_K dentro de la sala 1
-    const gate = moved && !hgDone ? lvl * cl((z - (Z_R1_END - 1)) / 1, 0, 1) : 0;
-    const goal = gate * VOL * (narr.muted ? 0 : 0.5 + 0.5 * narr.duck);                 // baja un poco mientras habla la narración; mudo con el resto
+    const lvl = ROOM1_VOL + (VOL - ROOM1_VOL) * cl((z - (Z_HOUSE - Z_FADE_LEN)) / Z_FADE_LEN, 0, 1);
+    const gate = moved && !hgDone ? cl((z - (Z_R1_END - 1)) / 1, 0, 1) : 0;
+    const goal = gate * lvl * (narr.muted ? 0 : 0.5 + 0.5 * narr.duck);                 // baja un poco mientras habla la narración; mudo con el resto
     v += (goal - v) * Math.min(1, dt * (goal > v ? FADE_IN : hgDone ? 1.5 : 6));   // al encender el reloj se apaga con un fade out lento (≈ 2 s) mientras entra su ambiente
     if (gate > 0.001 && !src && buf) { src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(g); src.start(); }   // arranca desde el principio
     else if (src && gate <= 0.001 && v < 0.002) { try { src.stop(); src.disconnect(); } catch (_) {} src = null; }
