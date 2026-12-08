@@ -292,7 +292,7 @@ function tick(now) {
         stage = 'torches' + remaining + narr.done[2];
         objective = 'Enciende todas las antorchas';
         subtle = 'Aún quedan rincones en penumbra';
-        if (remaining === 0) torchInstruction = 'Elegí una puerta';
+        if (remaining === 0) torchInstruction = 'Entra por la puerta izquierda';
         else if (torchDoorAttempted) {
           const count = remaining === 1 ? 'Falta 1' : 'Faltan ' + remaining;
           torchInstruction = objective + ' · ' + count;
