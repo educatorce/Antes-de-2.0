@@ -203,7 +203,8 @@ function updateStairs(dt) {
   }
   const tgt = lit.spiral && stairRevealed ? 1 : 0;
   if (stairK === tgt) return;
-  stairK += Math.max(-dt * 0.35, Math.min(dt * 0.35, tgt - stairK));
+  // El recorrido de aparición dura seis segundos, desde el primer peldaño hasta el rellano.
+  stairK = tgt ? Math.min(1, stairK + dt / 6) : Math.max(0, stairK - dt * 0.35);
   const p = stairK * (ST_N + 12);
   for (let i = 0; i <= ST_N; i++) {
     const e = Math.max(0, Math.min(1, (p - i) / 12)), s = e * e * (3 - 2 * e);
