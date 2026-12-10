@@ -69,6 +69,7 @@ const narr = (function () {
       try { document.exitPointerLock(); } catch (_) {}
       if (!fading) return;
       creditsEl.classList.add('on');
+      walkthroughAnalytics.complete();
     }, 6500);
   }
   function pickVoice() {
@@ -207,6 +208,7 @@ const narr = (function () {
     played.fill(false); api.done.fill(false); queue.length = 0; busy = false; fading = false; api.ending = false; curSync = null; finale.on = false; finale.t = 0;
     initAudio();
     try { canvas.requestPointerLock(); } catch (_) {}
+    walkthroughAnalytics.start();
     setTimeout(() => { fadeEl.style.transition = ''; }, 1300);
   };
   againEl.addEventListener('click', api.restart);

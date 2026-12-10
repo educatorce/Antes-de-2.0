@@ -105,7 +105,10 @@ startEl.addEventListener('click', () => {
   const first=!bootStarted;
   bootStarted = true;
   startEl.style.display = 'none';
-  if(first) narr.unlock(); else if(menuPaused) resumeExperience();
+  if (first) {
+    narr.unlock();
+    walkthroughAnalytics.start();
+  } else if (menuPaused) resumeExperience();
   document.body.classList.add('playing');
   if (TOUCH && !document.fullscreenElement) {
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {}
