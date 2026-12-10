@@ -51,7 +51,31 @@ function updateCull() {
 }
 // Resolución adaptativa
 const adapt = { t: 0, n: 0, cool: 1.5, bad: 99 };
+const probarResolucion = new URLSearchParams(location.search).get('resolucion') === 'prueba';
+let segundosLentos = 0, segundosFluidos = 0;
+function probarResolucionAdaptativa(raw) {
+  if (raw <= 0 || raw > 0.25 || document.hidden) {
+    adapt.t = adapt.n = segundosLentos = segundosFluidos = 0;
+    return;
+  }
+  adapt.t += raw;
+  adapt.n++;
+  if (adapt.t < 0.5) return;
+  const promedio = adapt.t / adapt.n;
+  segundosLentos = promedio > 0.024 ? segundosLentos + adapt.t : 0;
+  segundosFluidos = promedio < 0.0185 ? segundosFluidos + adapt.t : 0;
+  adapt.t = adapt.n = 0;
+  let siguiente = pr;
+  if (segundosLentos >= 3) siguiente = Math.max(PR_MIN, pr - 0.15);
+  if (segundosFluidos >= 6) siguiente = Math.min(PR_MAX, pr + 0.15);
+  if (siguiente === pr) return;
+  segundosLentos = segundosFluidos = 0;
+  pr = siguiente;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(innerWidth, innerHeight);
+}
 function adaptRes(raw) {
+  if (probarResolucion) return probarResolucionAdaptativa(raw);
   if (raw > 0.25) return;
   adapt.t += raw; adapt.n++; adapt.cool -= raw;
   if (adapt.n < 45) return;
