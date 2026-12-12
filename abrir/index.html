@@ -28,28 +28,34 @@ details p{margin:.45rem auto 0}
 <img class="logo" src="../recursos/logo-ca7orce.png" alt="CA7ORCE" width="1672" height="941">
 <h1>Antes De</h1>
 <p>Para disfrutar mejor el recorrido, abrí <em>Antes De</em> en Google Chrome.</p>
-<a class="open" id="open-browser" href="https://educatorce.github.io/Antes-de-2.0/">Abrir en el navegador ↗</a>
+<a class="open" id="open-browser" href="https://ca7orce.pages.dev/">Abrir en el navegador ↗</a>
 <details id="browser-help">
 <summary>¿Seguís en Instagram?</summary>
-<p>Tocá <strong>⋯</strong> en Instagram y elegí <strong>Abrir en navegador externo</strong>. Si la opción no aparece, copiá el <a id="destination" href="https://educatorce.github.io/Antes-de-2.0/">enlace de Antes De</a> y pegalo en Chrome.</p>
+<p>Tocá <strong>⋯</strong> en Instagram y elegí <strong>Abrir en navegador externo</strong>. Si la opción no aparece, copiá el <a id="destination" href="https://ca7orce.pages.dev/">enlace de Antes De</a> y pegalo en Chrome.</p>
 </details>
 </main>
 <script>
 const openBrowser = document.getElementById('open-browser');
 const help = document.getElementById('browser-help');
-const destination = document.getElementById('destination').href;
+const link = document.getElementById('destination');
+const destination = link.href + location.search + location.hash;
+link.href = destination;
 const agent = navigator.userAgent;
-const instagram = /Instagram/i.test(agent);
+const android = /Android/i.test(agent);
+const ios = /iPhone|iPad|iPod/i.test(agent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-if (instagram) {
+if (android || ios || /Instagram/i.test(agent)) {
+  openBrowser.addEventListener('click', () => { help.open = true; });
 
-  if (/Android/i.test(agent)) {
+  if (android) {
     openBrowser.textContent = 'Abrir en Chrome ↗';
     const url = new URL(destination);
-    openBrowser.href = 'intent://' + url.host + url.pathname +
+    openBrowser.href = 'intent://' + url.host + url.pathname + url.search + url.hash +
       '#Intent;scheme=https;action=android.intent.action.VIEW;package=com.android.chrome;end';
-  } else if (/iPhone|iPad|iPod/i.test(agent)) {
-    openBrowser.href = 'instagram://extbrowser/?url=' + encodeURIComponent(destination);
+  } else if (ios) {
+    openBrowser.textContent = 'Abrir en Chrome ↗';
+    openBrowser.href = destination.replace(/^https:/, 'googlechromes:');
   } else {
     openBrowser.hidden = true;
     help.open = true;
