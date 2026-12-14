@@ -23,7 +23,7 @@ canvas{touch-action:none}
 #credits{position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity 1.5s;color:#f2f2f2;text-align:center;font-family:Georgia,"Times New Roman",serif}
 #credits.on{opacity:1}
 #credits .roll{position:absolute;left:0;right:0;top:100%;padding:0 6vw}
-#credits.on .roll{animation:roll 42s linear forwards}
+#credits.on .roll{animation:roll 30s linear forwards}
 @keyframes roll{to{transform:translateY(calc(-100vh - 100%))}}
 #credits h2{font-size:clamp(34px,7vw,64px);margin:0 0 .5em}
 #credits .song-title{color:#91deff;font-weight:700;text-transform:uppercase;letter-spacing:.08em;text-indent:.08em}
@@ -37,12 +37,12 @@ canvas{touch-action:none}
   padding:7px 14px;border:1px solid transparent;border-radius:2px;background:transparent;
   color:#e3bd81;font:500 17px/1.25 Georgia,"Times New Roman",serif;text-decoration:none;cursor:pointer;
 }
-#end-actions .end-song:not([href]){display:none}
-#end-actions .end-song[href]{margin-bottom:31px;padding-inline:23px;background:#e3bd81;color:#251c12}
+#end-actions .end-title{margin:0;color:#91deff;font:bold 33px Georgia,serif;letter-spacing:.08em}
+#end-actions .end-song[href]{padding:0 6px;margin-bottom:22px;text-decoration:underline #94764b;text-underline-offset:6px}
 #end-actions .end-filter[href]{border-color:#755f3d}
 #end-actions #again{color:#dacbbc;font-size:15px;text-decoration:underline;text-decoration-color:#8d7d6a;text-underline-offset:4px}
 @media(hover:hover){
-  #end-actions .end-song[href]:hover{background:#f2d2a0}
+  #end-actions .end-song[href]:hover{color:#fff}
   #end-actions .end-filter[href]:hover{border-color:#e3bd81;background:#211910}
   #end-actions #again:hover{color:#fff;text-decoration-color:currentColor}
 }
